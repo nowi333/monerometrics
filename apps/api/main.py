@@ -295,7 +295,6 @@ async def not_found(request: Request, exc):
             'documentation': 'https://api.monerometrics.net/docs',
             'mcp': 'https://api.monerometrics.net/mcp',
             'llms': 'https://api.monerometrics.net/llms.txt',
-            'agent_card': 'https://api.monerometrics.net/.well-known/agent-card.json',
         },
     })
 

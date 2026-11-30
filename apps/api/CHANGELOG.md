@@ -3,6 +3,12 @@
 Changes visible to users of the public API, newest first. The running version
 is reported by `GET /info`.
 
+## 0.33.3 - 2026-11-30
+
+- The A2A agent card (`/.well-known/agent-card.json` and its aliases) is
+  removed: no A2A endpoint answered behind it. Agents should use the MCP
+  server (`/mcp`) or the REST API.
+
 ## 0.33.2 - 2026-11-25
 
 - Dependency updates (FastAPI 0.162.2, Pydantic 2.14.3). No API change.

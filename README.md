@@ -496,7 +496,7 @@ is rate-limited (300 requests/minute; Tor traffic has its own shared bucket). CO
 | `GET /news` | Monero news from three sources, the project's own blog, Monero Observer and the GitHub releases, last seven days only, each item tagged with where it came from. Fetched server-side and cached, and links outside each source's own domain are dropped so a compromised feed cannot redirect visitors. |
 
 **Discovery.** Beyond the documented API, the service answers the agent-discovery conventions
-crawlers actually ask for: `llms.txt`, `agents.json`, agent cards, `mcp.json`, OpenRPC,
+crawlers actually ask for: `llms.txt`, `agents.json`, `mcp.json`, OpenRPC,
 `ai-plugin.json`, x402, `owners.json`, and the OAuth protected-resource metadata at both the bare
 path and the RFC 9728 form. Requests for endpoints that do not exist get a JSON body listing the
 interfaces that do, rather than a bare 404. What the service deliberately does **not** answer is

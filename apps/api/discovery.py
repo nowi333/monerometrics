@@ -14,7 +14,7 @@ ANONPAY = (
     '&name=monerometrics&description=Support%20monerometrics&buttonbgcolor=ff6600'
     f'&address={XMR_DONATION}'
 )
-API_VERSION = '0.33.2'
+API_VERSION = '0.33.3'
 MCP_VERSION = '0.5.3'
 RATE_LIMIT = int(os.getenv('RATE_LIMIT_PER_MIN', '120'))
 CONTACT_EMAIL = 'contact@monerometrics.net'
@@ -32,40 +32,6 @@ SKILLS = [
     ('price', 'XMR price', 'Centralized exchange price alongside the Haveno street price.'),
 ]
 
-def _agent_card() -> dict:
-    return {
-        'protocolVersion': '0.3.0',
-        'name': 'monerometrics',
-        'description': SUMMARY,
-        'url': BASE,
-        # L'URL de base est une API REST : la declarer en JSON-RPC envoyait les
-        # clients A2A sur une interface qui ne parle pas leur protocole. Le MCP
-        # n'est pas un transport A2A, il est annonce par ses propres manifestes.
-        'preferredTransport': 'HTTP+JSON',
-        'additionalInterfaces': [
-            {'url': BASE, 'transport': 'HTTP+JSON'},
-        ],
-        'provider': {'organization': 'monerometrics', 'url': SITE},
-        'version': API_VERSION,
-        'documentationUrl': f'{BASE}/docs',
-        'capabilities': {'streaming': False, 'pushNotifications': False, 'stateTransitionHistory': False},
-        'defaultInputModes': ['text/plain', 'application/json'],
-        'defaultOutputModes': ['application/json'],
-        'securitySchemes': {},
-        'security': [],
-        'skills': [
-            {
-                'id': skill_id,
-                'name': name,
-                'description': description,
-                'tags': ['monero', 'blockchain', 'metrics'],
-                'inputModes': ['text/plain'],
-                'outputModes': ['application/json'],
-            }
-            for skill_id, name, description in SKILLS
-        ],
-    }
-
 def _agents_json() -> dict:
     return {
         'name': 'monerometrics',
@@ -75,7 +41,6 @@ def _agents_json() -> dict:
         'mcp': f'{BASE}/mcp',
         'authentication': {'type': 'none'},
         'pricing': {'model': 'free', 'rateLimit': f'{RATE_LIMIT} requests/minute per IP'},
-        'agents': [_agent_card()],
     }
 
 def _ai_catalog() -> dict:
@@ -90,7 +55,6 @@ def _ai_catalog() -> dict:
         'interfaces': [
             {'type': 'openapi', 'url': f'{BASE}/openapi.json', 'docs': f'{BASE}/docs'},
             {'type': 'mcp', 'transport': 'streamable-http', 'url': f'{BASE}/mcp', 'manifest': f'{BASE}/.well-known/mcp.json'},
-            {'type': 'a2a', 'agentCard': f'{BASE}/.well-known/agent-card.json'},
             {'type': 'llms.txt', 'url': f'{BASE}/llms.txt'},
         ],
         'changelog': f'{BASE}/changelog',
@@ -317,21 +281,6 @@ _JSON_ROUTES = {
     '/ai-catalog.json': _ai_catalog,
     '/pricing': _pricing,
     '/pricing.json': _pricing,
-    '/.well-known/agent-card.json': _agent_card,
-    '/.well-known/agent.json': _agent_card,
-    '/.well-known/a2a.json': _agent_card,
-    '/agent-card.json': _agent_card,
-    '/agent.json': _agent_card,
-    '/a2a.json': _agent_card,
-    '/a2a/agent-card.json': _agent_card,
-    '/a2a/.well-known/agent.json': _agent_card,
-    '/agents/agent-card.json': _agent_card,
-    '/agents/.well-known/agent-card.json': _agent_card,
-    '/api/agent-card.json': _agent_card,
-    '/api/agent.json': _agent_card,
-    '/v1/agent.json': _agent_card,
-    '/v2/agent-card.json': _agent_card,
-    '/agent/authenticatedExtendedCard': _agent_card,
     '/.well-known/agents.json': _agents_json,
     '/agents.json': _agents_json,
     '/.well-known/mcp.json': _mcp_manifest,
@@ -396,7 +345,6 @@ def _pointer(protocol: str) -> dict:
         'use_instead': {
             'rest': f'{BASE}/openapi.json',
             'mcp': f'{BASE}/mcp',
-            'a2a_agent_card': f'{BASE}/.well-known/agent-card.json',
         },
         'catalog': f'{BASE}/.well-known/ai-catalog.json',
     }
@@ -404,6 +352,7 @@ def _pointer(protocol: str) -> dict:
 
 @router.api_route('/v1/message:send', methods=['GET', 'POST'])
 async def a2a_send():
+    # Pas d'agent A2A ici (la carte a ete retiree : rien ne repondait derriere).
     # Les clients A2A envoient ici par defaut : on les renvoie vers ce qui existe.
     return JSONResponse(_pointer('A2A message:send'), status_code=501)
 
