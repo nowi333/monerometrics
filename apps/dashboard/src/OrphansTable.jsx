@@ -3,8 +3,10 @@ import { useTranslation } from 'react-i18next'
 import { api } from './api'
 import BlockDetailModal from './BlockDetailModal'
 import Panel from './Panel'
+import ShowMore from './ShowMore'
 import { usePolledData } from './usePolledData'
 
+const PAGE = 5
 const toUnix = (s) => (s ? Math.floor(Date.parse(s) / 1000) || null : null)
 
 export default function OrphansTable() {
@@ -14,6 +16,7 @@ export default function OrphansTable() {
   // sont apparus en une semaine dit quelque chose du reseau, alors que « les
   // vingt derniers » couvre une periode qui varie avec le reseau lui-meme.
   const [period, setPeriod] = useState('30d')
+  const [shown, setShown] = useState(PAGE)
   const { data, status } = usePolledData(
     () => api.orphansRecent(period),
     d => Array.isArray(d && d.orphans),
@@ -52,7 +55,7 @@ export default function OrphansTable() {
       stateHeight={140}
       apiPath={`/orphans/recent?window=${period}`}
       control={
-        <select value={period} onChange={e => setPeriod(e.target.value)}
+        <select value={period} onChange={e => { setPeriod(e.target.value); setShown(PAGE) }}
           className="bg-transparent border rounded px-3 py-1 text-sm"
           style={{ borderColor: 'var(--color-border)', color: 'var(--color-text)' }}>
           {['24h', '48h', '7d', '30d', '90d', '180d', '1y', 'all'].map(w => (
@@ -87,7 +90,7 @@ export default function OrphansTable() {
               </tr>
             </thead>
             <tbody>
-              {orphans.map(o => (
+              {orphans.slice(0, shown).map(o => (
                 <tr key={o.orphan_hash} className="border-b border-[color:var(--color-border)]">
                   <td className="py-2 px-1.5 sm:px-2 font-mono">{o.height}</td>
                   <td className="py-2 px-1.5 sm:px-2 text-xs whitespace-nowrap">
@@ -136,6 +139,7 @@ export default function OrphansTable() {
               ))}
             </tbody>
           </table>
+          <ShowMore rest={orphans.length - shown} onClick={() => setShown(n => n + PAGE)} />
         </div>
       )}
       <BlockDetailModal selected={selected} onClose={() => setSelected(null)} />

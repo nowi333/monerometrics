@@ -332,7 +332,7 @@ export default {
           'research.sort': "Ordenar los artículos",
           'research.sortRisk': "Por riesgo",
           'research.sortDate': "Por fecha",
-          'research.more': "Mostrar más",
+          'showMore': "Mostrar más",
           'research.pending': "En lectura",
           'research.level.none': "Ninguno",
           'research.level.low': "Bajo",

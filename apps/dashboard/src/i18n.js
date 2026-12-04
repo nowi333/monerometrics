@@ -350,7 +350,7 @@ i18n
           'research.sort': "Sort papers",
           'research.sortRisk': "By risk",
           'research.sortDate': "By date",
-          'research.more': "Show more",
+          'showMore': "Show more",
           'research.pending': "Under review",
           'research.level.none': "None",
           'research.level.low': "Low",
