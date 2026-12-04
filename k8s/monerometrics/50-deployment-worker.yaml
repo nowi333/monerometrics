@@ -67,6 +67,8 @@ spec:
               value: "1825"
             - name: RESEARCH_INTERVAL
               value: "600"
+            - name: RESEARCH_REVIEWS_PER_CYCLE
+              value: "20"
             # Lecture des articles de la veille par Claude. Secret pose a la main,
             # hors depot ; absent, les articles restent en attente.
             - name: ANTHROPIC_API_KEY

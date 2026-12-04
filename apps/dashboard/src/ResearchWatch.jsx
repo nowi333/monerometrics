@@ -95,8 +95,10 @@ export default function ResearchWatch() {
     if (focus !== key && last >= 0) setShown(n => Math.max(n, last + 1 + data.pending.length))
     setFocus(f => (f === key ? null : key))
   }
-  const visible = papers.slice(0, Math.max(0, shown - (data?.pending.length || 0)))
-  const rest = papers.length - visible.length
+  // La limite vaut pour toute la liste : articles en lecture d'abord, puis les articles notes.
+  const pendingShown = (data?.pending || []).slice(0, shown)
+  const visible = papers.slice(0, Math.max(0, shown - pendingShown.length))
+  const rest = (data?.pending.length || 0) + papers.length - pendingShown.length - visible.length
   useEffect(() => {
     if (!focus || !data) return
     const first = papers.find(match[focus])
@@ -144,7 +146,7 @@ export default function ResearchWatch() {
         </div>
 
         <ul ref={listRef}>
-          {data.pending.map(p => (
+          {pendingShown.map(p => (
             <li key={p.id} className="border-t transition-opacity" style={{ borderColor: 'var(--color-border)', opacity: focus ? 0.35 : 1 }}>
               <a href={p.url} target="_blank" rel="noopener noreferrer"
                 className="group block py-4 -mx-2 px-2 rounded-md transition-colors hover:bg-[var(--color-bg)]">

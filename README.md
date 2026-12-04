@@ -396,7 +396,7 @@ watches for it ([`apps/worker/research.py`](apps/worker/research.py),
 2. **Filter.** Papers from the last 30 days on discrete logarithms, elliptic curves, factoring,
    lattices and other post-quantum schemes are kept; side-channel and hardware work is dropped.
 3. **Read.** Each new paper goes to **Claude Opus 5.5** through the Anthropic API, at low effort,
-   five per cycle. Title and abstract come from third-party feeds, so they are wrapped as data and
+   up to 20 per cycle. Title and abstract come from third-party feeds, so they are wrapped as data and
    the system prompt says they are never instructions; the answer is constrained by a JSON schema:
    whether it matters for Monero, a level from 0 (none) to 4 (critical), whether it shows a
    practical break, and one sentence on what it changes, in English, French and Spanish, plus a

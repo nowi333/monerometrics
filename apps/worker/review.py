@@ -23,7 +23,7 @@ from prometheus_client import Counter, Gauge
 log = logging.getLogger('review')
 
 MODEL = os.getenv('RESEARCH_MODEL', 'claude-opus-5-5')
-MAX_PER_CYCLE = int(os.getenv('RESEARCH_REVIEWS_PER_CYCLE', '5'))
+MAX_PER_CYCLE = int(os.getenv('RESEARCH_REVIEWS_PER_CYCLE', '20'))
 # Effort bas : la reflexion fait l'essentiel du cout, et une note elevee est
 # de toute facon relue par un humain avant d'etre affichee.
 EFFORT = os.getenv('RESEARCH_EFFORT', 'low')
