@@ -3,6 +3,17 @@
 Changes visible to users of the public API, newest first. The running version
 is reported by `GET /info`.
 
+## 0.35.0 - 2026-12-04
+
+- `GET /research/papers`: research watch on Monero's cryptography. Papers on
+  discrete logarithms, elliptic curves, factoring and post-quantum schemes
+  from IACR ePrint, arXiv, HAL, the Monero Research Lab and research labs,
+  checked every 10 minutes. Each paper is read by Claude (Anthropic API) and
+  carries its effect on Monero, from `none` to `critical`, explained in one
+  sentence (en, fr, es). Papers not yet read, and those rated high or critical
+  until a human has checked them, are listed under `pending`. A paper that
+  arrives through two feeds (arXiv and ECCC) is listed once.
+
 ## 0.33.3 - 2026-11-30
 
 - The A2A agent card (`/.well-known/agent-card.json` and its aliases) is

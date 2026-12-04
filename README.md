@@ -38,12 +38,15 @@ are **free and open, permanently**: there is no paid tier, and there will not be
 
 ## What it does
 
-**Dashboard**, a React SPA in five sections, available in English, French and Spanish, light and
+**Dashboard**, a React SPA in six sections, available in English, French and Spanish, light and
 dark themes, readable on a phone:
 
 - *Consensus and reorganizations*: a chain-fork visualizer that draws competing branches as a
   tree, reorg statistics by window up to everything recorded, and orphan history. Each block names
   its pool and how the attribution was established, and merge-mined blocks are flagged.
+- *Cryptography*: is Monero's cryptography still holding? New papers on discrete logarithms,
+  elliptic curves, factoring and post-quantum schemes, each read by Claude and rated for what it
+  changes for Monero, from none to critical ([details](#cryptography-research-watch)).
 - *Mining concentration*: pool distribution, the combined share of the two largest pools, and the
   evidence behind each attribution.
 - *Network state*: hashrate, block-time variance, mempool, emission, and a **transaction fee
@@ -196,6 +199,14 @@ Hetzner list prices, monthly cap, including 20 % VAT:
 | **Total** | **~35 € incl. VAT** |
 
 Cloudflare, Let's Encrypt, Tailscale and GitHub Actions are on free tiers.
+
+The [cryptography research watch](#cryptography-research-watch) adds the Anthropic API, billed per
+token. The filter keeps about **25 papers a month** (measured over 30 days), and one reading costs
+**about $0.02 to $0.03** with Claude Opus 5.5 at low effort ($4 per million input tokens, $20 per
+million output; a reading is roughly 1,500 tokens in and under 1,000 out). That puts it at
+**about $1 a month**, $3 to $5 in a month of heavy publishing, under a spending cap set on the
+Anthropic account. The worker exports `monerometrics_research_tokens_total{kind}` so the actual
+spend can be followed in Grafana.
 
 The volume is the item that moves, and the chain drives it, not indexing. The pruned Monero
 blockchain takes **106 GB**; the entire indexed database, 3.77 M blocks and every time series, takes
@@ -369,6 +380,36 @@ practice. The auxiliary chain is **not named**: the on-chain tag carries only a 
 identifying it would require querying that chain. We report the count and the root rather than
 guessing.
 
+## Cryptography research watch
+
+Monero's privacy and its funds rest on a few mathematical problems: the elliptic-curve discrete
+logarithm behind Ed25519 (keys, key images, stealth addresses, CLSAG), the same curve for Pedersen
+commitments and Bulletproofs+, the Helios/Selene cycle for FCMP++, and Keccak and RandomX. If
+someone finds a way to break one of them, the proof lands in published research first. The worker
+watches for it ([`apps/worker/research.py`](apps/worker/research.py),
+[`apps/worker/review.py`](apps/worker/review.py)).
+
+1. **Collect.** Every 10 minutes, 17 feeds: IACR ePrint, arXiv (`cs.CR`, `math.NT`, `cs.CC`,
+   `quant-ph`), HAL, the Monero Research Lab issues, Google Research, Google DeepMind, OpenAI,
+   Quantinuum, Cloudflare Research, Trail of Bits, ECCC, the Quantum journal, four complexity blogs
+   and NSA cybersecurity news. Each feed's health is stored and served with the results.
+2. **Filter.** Papers from the last 30 days on discrete logarithms, elliptic curves, factoring,
+   lattices and other post-quantum schemes are kept; side-channel and hardware work is dropped.
+3. **Read.** Each new paper goes to **Claude Opus 5.5** through the Anthropic API, at low effort,
+   five per cycle. Title and abstract come from third-party feeds, so they are wrapped as data and
+   the system prompt says they are never instructions; the answer is constrained by a JSON schema:
+   whether it matters for Monero, a level from 0 (none) to 4 (critical), whether it shows a
+   practical break, and one sentence on what it changes, in English, French and Spanish, plus a
+   warning when the claim looks weak. Papers that touch nothing Monero uses or may adopt are
+   dismissed.
+4. **Guard.** A level of 3 or more, or a claimed practical break, is never published on the
+   model's word: the paper is held, shown as *under review*, and the `ResearchPaperHeld` alert
+   fires until a person has checked it. `ResearchReviewStalled` fires if papers wait more than
+   six hours (API down, key expired, credit exhausted). Without an API key nothing is read and
+   papers stay pending.
+5. **Serve.** `GET /research/papers` returns the rated papers, newest first within each level,
+   with the same paper arriving from two feeds shown once.
+
 ## Data model
 
 PostgreSQL, read-only from the API's point of view. Two tables carry the chain record
@@ -481,6 +522,7 @@ is rate-limited (300 requests/minute; Tor traffic has its own shared bucket). CO
 | Endpoint | Description |
 |---|---|
 | `GET /thorchain/status` | Whether native XMR is live on THORChain: pool status and depth, inbound vault address, halts and the relevant mimir values, read from THORNode every 10 minutes. |
+| `GET /research/papers` | Research watch on Monero's cryptography: papers on discrete logarithms, elliptic curves, factoring and post-quantum schemes from IACR ePrint, arXiv, HAL, the Monero Research Lab and research labs, checked every 10 minutes, each rated for its effect on Monero (`none` to `critical`) with a one-sentence explanation. |
 
 **Reports**
 
@@ -685,6 +727,9 @@ flowchart TB
 
 - **No secret in the repo.** Credentials come from the macOS Keychain / environment at runtime
   (`scripts/load-env.sh`) or from OpenBao. Terraform state is kept out of the repo.
+- The Anthropic API key used by the research watch is a dedicated key, scoped to one workspace,
+  with an expiry date and a spending cap; the worker reads it from the `anthropic-api` Kubernetes
+  secret, and the secret is optional, so a missing key only pauses the readings.
 - Defense in depth: firewall segmentation, no public SSH, WAF, zero-trust admin mesh, risk analysis
   (EBIOS RM) and a written disaster-recovery plan (backups currently paused).
 

@@ -43,6 +43,7 @@ const panelLoaders = {
   Donation: () => import('./Donation'),
   SupportersWall: () => import('./SupportersWall'),
   ThorchainSoon: () => import('./ThorchainSoon'),
+  ResearchWatch: () => import('./ResearchWatch'),
 }
 const OrphansTable = lazy(panelLoaders.OrphansTable)
 const ReorgsStats = lazy(panelLoaders.ReorgsStats)
@@ -61,6 +62,7 @@ const HavenoMethods = lazy(panelLoaders.HavenoMethods)
 const Donation = lazy(panelLoaders.Donation)
 const SupportersWall = lazy(panelLoaders.SupportersWall)
 const ThorchainSoon = lazy(panelLoaders.ThorchainSoon)
+const ResearchWatch = lazy(panelLoaders.ResearchWatch)
 
 function preloadPanels() {
   for (const load of Object.values(panelLoaders)) load().catch(() => {})
@@ -265,6 +267,12 @@ export default function App() {
 
       <div className="mb-4">
         <Deferred minHeight={320}><Guard><ReorgsStats /></Guard></Deferred>
+      </div>
+
+      <Section id="crypto" label={t('section.crypto')} />
+
+      <div className="mb-4">
+        <Deferred minHeight={900}><Guard><ResearchWatch /></Guard></Deferred>
       </div>
 
       <Section id="mining" label={t('section.mining')} />

@@ -39,3 +39,12 @@ spec:
           for: 10m
           labels: {severity: warning}
           annotations: {summary: "Job {{ $labels.job_name }} failed"}
+        - alert: ResearchPaperHeld
+          expr: monerometrics_research_held > 0
+          labels: {severity: critical}
+          annotations: {summary: "{{ $value }} research paper(s) rated high or critical by Claude, waiting for a human check before they show"}
+        - alert: ResearchReviewStalled
+          expr: monerometrics_research_pending_oldest_seconds > 21600
+          for: 30m
+          labels: {severity: warning}
+          annotations: {summary: "A research paper has waited more than 6 hours to be read (API key, quota or refusals)"}

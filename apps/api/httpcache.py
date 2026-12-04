@@ -33,6 +33,7 @@ FIXED_TTL = {
     '/pools/sources': 60,
     '/pools/latency': 300,
     '/thorchain/status': 600,
+    '/research/papers': 60,
     '/confirmations/recommended': 300,
     '/haveno/index': 900,
     '/chain/provenance': 60,

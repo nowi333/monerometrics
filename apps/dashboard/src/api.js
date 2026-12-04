@@ -112,6 +112,7 @@ export const api = {
   news: () => fetchJSON('/news'),
   networkFees: () => fetchJSON('/network/fees'),
   thorchainStatus: () => fetchJSON('/thorchain/status'),
+  researchPapers: () => fetchJSON('/research/papers'),
   networkFeesHistory: (window = '30d') => fetchJSON(`/network/fees/history?window=${window}`),
 }
 

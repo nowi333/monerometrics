@@ -13,6 +13,8 @@ import psycopg
 from prometheus_client import start_http_server, Counter, Gauge
 import pools
 import pool_proofs
+import research
+import review
 MONEROD_URL = os.getenv('MONEROD_URL', 'http://monerod:18081')
 # Port RPC non restreint du noeud, joignable du seul worker. Il sert a lire les
 # chaines alternatives : un bloc orphelin remplace en quelques secondes, avant
@@ -46,6 +48,7 @@ PRICE_RETENTION_DAYS = int(os.getenv('PRICE_RETENTION_DAYS', '400'))
 HAVENO_SYNC_INTERVAL = int(os.getenv('HAVENO_SYNC_INTERVAL', '3600'))
 HAVENO_OFFER_INTERVAL = int(os.getenv('HAVENO_OFFER_INTERVAL', '600'))
 FEE_INTERVAL = int(os.getenv('FEE_INTERVAL', '300'))
+RESEARCH_INTERVAL = int(os.getenv('RESEARCH_INTERVAL', '600'))
 FEE_RETENTION_DAYS = int(os.getenv('FEE_RETENTION_DAYS', '400'))
 ATOMIC_UNITS = Decimal(10) ** 12
 logging.basicConfig(level=logging.INFO, format='%(asctime)s [%(levelname)s] %(message)s', stream=sys.stdout)
@@ -737,6 +740,32 @@ def _market_loop() -> None:
             time.sleep(MARKET_LOOP_INTERVAL)
 
 
+def _research_loop() -> None:
+    """Veille des publications, sur son propre fil : dix-sept sites tiers,
+    dont certains lents, ne doivent retarder ni les blocs ni les prix."""
+    try:
+        research.ensure_tables(DATABASE_URL)
+        review.ensure_columns(DATABASE_URL)
+    except Exception as e:
+        log.warning(f'research schema failed: {e}')
+        return
+    # Sans cle, la veille releve quand meme : les articles restent en attente.
+    reader = review.anthropic.Anthropic() if os.getenv('ANTHROPIC_API_KEY') else None
+    if reader is None:
+        log.warning('ANTHROPIC_API_KEY not set: research papers will stay pending')
+    with httpx.Client() as client:
+        while True:
+            try:
+                n = research.check(DATABASE_URL, client)
+                if n:
+                    log.info(f'Research watch: {n} new paper(s) pending review')
+                if reader is not None:
+                    review.review_pending(DATABASE_URL, reader)
+            except Exception as e:
+                log.warning(f'research watch failed: {e}')
+            time.sleep(RESEARCH_INTERVAL)
+
+
 def _mark_alive() -> None:
     # Appele seulement quand un tour a abouti : un worker dont chaque tour
     # echoue doit laisser vieillir son battement, pour que la sonde et
@@ -775,6 +804,7 @@ def index_loop() -> None:
         except Exception as e:
             log.warning(f'haveno schema failed: {e}')
         threading.Thread(target=_market_loop, name='market', daemon=True).start()
+        threading.Thread(target=_research_loop, name='research', daemon=True).start()
         while True:
             try:
                 maybe_refresh_pool_index(http_client)

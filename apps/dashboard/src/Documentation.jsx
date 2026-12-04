@@ -48,6 +48,7 @@ const ENDPOINTS = [
   { m: 'GET', p: '/haveno/index', k: 'havenoIndex', q: 'weeks=1..52' },
   { m: 'GET', p: '/haveno/trades', k: 'havenoTrades', q: 'limit=1..1000&currency=USD|EUR|AUD|GBP' },
   { m: 'GET', p: '/thorchain/status', k: 'thorchainStatus' },
+  { m: 'GET', p: '/research/papers', k: 'researchPapers' },
   { m: 'GET', p: '/reports/{yyyy-mm}', k: 'reports' },
   { m: 'GET', p: '/news', k: 'news' },
 ]
@@ -142,6 +143,13 @@ export default function Documentation() {
         <p className="text-sm mb-3 leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>{t('doc.reorg.p1')}</p>
         <p className="text-sm mb-3 leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>{t('doc.reorg.p2')}</p>
         <p className="text-sm leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>{t('doc.reorg.p3')}</p>
+      </section>
+
+      <section className="rounded-lg border p-5 sm:p-6" style={card}>
+        <h2 className="text-lg font-medium mb-3" style={{ color: 'var(--color-text)' }}>{t('doc.research.title')}</h2>
+        <p className="text-sm mb-3 leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>{t('doc.research.p1')}</p>
+        <p className="text-sm mb-3 leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>{t('doc.research.p2')}</p>
+        <p className="text-sm leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>{t('doc.research.p3')}</p>
       </section>
 
       <section className="rounded-lg border p-5 sm:p-6" style={card}>
