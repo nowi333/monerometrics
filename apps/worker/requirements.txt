@@ -3,3 +3,5 @@ httpx==0.28.1
 prometheus-client==0.26.0
 pycryptodome==4.4.0
 anthropic==2.14.0
+grpcio==1.76.0
+protobuf==6.33.0

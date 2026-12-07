@@ -625,10 +625,9 @@ def _fetch_official(http_client: httpx.Client):
 
 def _fetch_depth(http_client: httpx.Client):
     try:
-        r = http_client.get('https://haveno.markets/api/v1/depth/XMR_USD',
-                            params={'network': 'reto'}, timeout=8)
-        r.raise_for_status()
-        d = r.json()
+        d = haveno.fetch_depth(http_client, 'USD')
+        if d is None:
+            return {}
         def side(rows):
             rows = [x for x in (rows or []) if x.get('price') and x.get('amount')]
             if not rows:

@@ -3,6 +3,12 @@
 Changes visible to users of the public API, newest first. The running version
 is reported by `GET /info`.
 
+## 0.35.3 - 2026-12-07
+
+- `GET /price` and `GET /haveno/book` no longer depend on haveno.markets alone:
+  when it is down, the order book is read from our own Haveno node on the
+  peer-to-peer network (at most 20 minutes old).
+
 ## 0.35.0 - 2026-12-04
 
 - `GET /research/papers`: research watch on Monero's cryptography. Papers on

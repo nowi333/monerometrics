@@ -32,7 +32,7 @@ spec:
         - name: ghcr-pull-secret
       containers:
         - name: worker
-          image: ghcr.io/nowi333/monerometrics-worker:0.24.0
+          image: ghcr.io/nowi333/monerometrics-worker:0.25.1
           imagePullPolicy: IfNotPresent
           securityContext:
             runAsNonRoot: true
@@ -76,6 +76,13 @@ spec:
                 secretKeyRef:
                   name: anthropic-api
                   key: ANTHROPIC_API_KEY
+                  optional: true
+            # Noeud Haveno du cluster, secours de haveno.markets pour le carnet.
+            - name: HAVENO_API_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: haveno-api
+                  key: HAVENO_API_PASSWORD
                   optional: true
           envFrom:
             - secretRef:

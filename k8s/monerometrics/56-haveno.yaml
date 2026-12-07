@@ -1,0 +1,108 @@
+# Noeud Haveno en lecture seule : secours du carnet d'ordres quand haveno.markets
+# est en panne. Il rejoint le reseau P2P par Tor (sortie Internet), se sert de
+# notre monerod et n'expose son API gRPC qu'au worker. Aucun fonds, aucune offre.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: haveno-data
+  namespace: monerometrics
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 3Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: haveno
+  namespace: monerometrics
+  labels:
+    app: haveno
+    app.kubernetes.io/part-of: monerometrics
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: haveno
+  template:
+    metadata:
+      labels:
+        app: haveno
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      imagePullSecrets:
+        - name: ghcr-pull-secret
+      containers:
+        - name: haveno
+          image: ghcr.io/nowi333/monerometrics-haveno:1.14.0-1
+          env:
+            - name: XMR_NODE
+              value: http://monerod:18081
+            - name: JAVA_OPTS
+              value: -Xmx900m -XX:+UseSerialGC
+            - name: HAVENO_API_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: haveno-api
+                  key: HAVENO_API_PASSWORD
+          ports:
+            - name: grpc
+              containerPort: 3201
+          resources:
+            requests:
+              cpu: 100m
+              memory: 900Mi
+            limits:
+              memory: 1400Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: haveno-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: haveno
+  namespace: monerometrics
+spec:
+  selector:
+    app: haveno
+  ports:
+    - name: grpc
+      port: 3201
+      targetPort: grpc
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: haveno-grpc
+  namespace: monerometrics
+spec:
+  podSelector:
+    matchLabels:
+      app: haveno
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: worker
+      ports:
+        - protocol: TCP
+          port: 3201

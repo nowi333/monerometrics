@@ -931,6 +931,12 @@ async def _haveno_depth():
                                  params={'network': 'reto'})
             r.raise_for_status()
             d = r.json()
+        except Exception as e:
+            log.warning(f'haveno depth failed: {e}')
+            d = await _book_from_worker()
+        if not d:
+            return {}
+        try:
             ask_prices, ask_avg, ask_amount, ask_offers = _book_side(d.get('asks'))
             bid_prices, bid_avg, bid_amount, bid_offers = _book_side(d.get('bids'))
             return {
@@ -944,7 +950,7 @@ async def _haveno_depth():
                 'bid_offers': bid_offers,
             }
         except Exception as e:
-            log.warning(f'haveno depth failed: {e}')
+            log.warning(f'haveno depth parse failed: {e}')
     return {}
 
 
@@ -1334,6 +1340,21 @@ async def news():
     return result
 
 
+async def _book_from_worker():
+    """Dernier carnet releve par le worker, qui lit notre propre noeud Haveno
+    quand haveno.markets est en panne. Ignore s'il a plus de 20 minutes."""
+    try:
+        async with get_pool().acquire() as conn:
+            row = await conn.fetchval("""
+                SELECT haveno_book FROM price_snapshots
+                WHERE haveno_book IS NOT NULL AND observed_at > NOW() - INTERVAL '20 minutes'
+                ORDER BY observed_at DESC LIMIT 1""")
+        return json.loads(row) if isinstance(row, str) else row
+    except Exception as e:
+        log.warning(f'haveno book from worker failed: {e}')
+    return None
+
+
 @app.get('/haveno/book', response_model=OrderBookResponse)
 async def haveno_book():
     """The live Haveno order book for XMR/USD, both sides, priced against spot."""
@@ -1354,6 +1375,11 @@ async def haveno_book():
                 rows_by_side[k] = [x for x in (d.get(k) or []) if x.get('price') and x.get('amount')]
         except Exception as e:
             log.warning(f'haveno book failed: {e}')
+            d = await _book_from_worker()
+            if d is not None:
+                for k in rows_by_side:
+                    rows_by_side[k] = [x for x in (d.get(k) or []) if x.get('price') and x.get('amount')]
+        if not rows_by_side['asks'] and not rows_by_side['bids']:
             # Une coupure passagere en amont ne doit pas vider le panneau : on ressert
             # le dernier carnet connu plutot qu'un carnet vide.
             if _last_book is not None:

@@ -6,6 +6,8 @@ from datetime import datetime, timezone
 import httpx
 import psycopg
 
+import haveno_node
+
 log = logging.getLogger('haveno')
 
 BASE = 'https://haveno.markets/api/v1'
@@ -143,15 +145,35 @@ def sync_liquidity(dsn: str, client: httpx.Client, interval: str = 'hourly') -> 
     return written
 
 
+def fetch_depth(client: httpx.Client, currency: str):
+    """Carnet XMR/<currency> de haveno.markets, ou de notre noeud si le site tombe."""
+    try:
+        return _get(client, f'depth/XMR_{currency}', level=2)
+    except Exception as e:
+        log.warning(f'haveno depth {currency} failed: {e}')
+    if not haveno_node.enabled():
+        return None
+    try:
+        book = haveno_node.depth(currency)
+        # Un noeud qui vient de demarrer n'a pas encore recu le carnet du reseau :
+        # un carnet vide n'est pas une donnee.
+        if not book['asks'] and not book['bids']:
+            log.warning(f'haveno node depth {currency}: empty book (node still syncing?)')
+            return None
+        log.info(f'haveno depth {currency} from own node: {len(book["asks"])} asks, {len(book["bids"])} bids')
+        return book
+    except Exception as e:
+        log.warning(f'haveno node depth {currency} failed: {e}')
+    return None
+
+
 def snapshot_offers(dsn: str, client: httpx.Client) -> int:
     now = datetime.now(timezone.utc)
     written = 0
     with psycopg.connect(dsn, autocommit=True) as conn, conn.cursor() as cur:
         for currency in OFFER_MARKETS:
-            try:
-                book = _get(client, f'depth/XMR_{currency}', level=2)
-            except Exception as e:
-                log.warning(f'haveno depth {currency} failed: {e}')
+            book = fetch_depth(client, currency)
+            if book is None:
                 continue
             for side in ('asks', 'bids'):
                 for offer in book.get(side) or []:

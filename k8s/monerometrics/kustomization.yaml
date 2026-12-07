@@ -20,6 +20,7 @@ resources:
   - 50-deployment-worker.yaml
   - 52-podmonitor-worker.yaml
   - 53-prometheusrule.yaml
+  - 56-haveno.yaml
   - 60-deployment-api.yaml
   - 61-service-api.yaml
   - 62-ingressroute-api.yaml
