@@ -253,3 +253,60 @@
       loop:
         - /etc/cve-2026-98432.nft
         - /etc/systemd/system/cve-2026-98432.service
+
+# Contournement de CVE-2026-139281 : tant qu'aucun noyau corrige ne tourne.
+- name: Apply CVE-2026-139281 mitigation
+  when: common_cve_2026_139281_mitigation | bool
+  become: true
+  block:
+    - name: Deploy CVE-2026-139281 nftables mitigation
+      ansible.builtin.copy:
+        src: cve-2026-139281.nft
+        dest: /etc/cve-2026-139281.nft
+        owner: root
+        group: root
+        mode: "0600"
+      notify: Reload CVE-2026-139281 mitigation
+
+    - name: Deploy CVE-2026-139281 mitigation unit
+      ansible.builtin.copy:
+        src: cve-2026-139281.service
+        dest: /etc/systemd/system/cve-2026-139281.service
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Reload CVE-2026-139281 mitigation
+
+    - name: Enable CVE-2026-139281 mitigation
+      ansible.builtin.systemd:
+        name: cve-2026-139281
+        enabled: true
+        state: started
+        daemon_reload: true
+      # En --check l'unite n'est pas encore copiee : rien a verifier.
+      ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Remove CVE-2026-139281 mitigation
+  when: not (common_cve_2026_139281_mitigation | bool)
+  become: true
+  block:
+    - name: Stop CVE-2026-139281 mitigation unit
+      ansible.builtin.systemd:
+        name: cve-2026-139281
+        enabled: false
+        state: stopped
+      failed_when: false
+
+    - name: Drop CVE-2026-139281 nftables table
+      ansible.builtin.command: nft delete table ip6 cve_2026_139281
+      register: cve139281_nft_drop
+      changed_when: cve139281_nft_drop.rc == 0
+      failed_when: false
+
+    - name: Remove CVE-2026-139281 mitigation files
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/cve-2026-139281.nft
+        - /etc/systemd/system/cve-2026-139281.service

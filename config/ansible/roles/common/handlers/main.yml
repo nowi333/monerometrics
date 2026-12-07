@@ -34,3 +34,12 @@
     state: restarted
     daemon_reload: true
   become: true
+
+- name: Reload CVE-2026-139281 mitigation
+  ansible.builtin.systemd:
+    name: cve-2026-139281
+    state: restarted
+    daemon_reload: true
+  become: true
+  # En --check l'unite n'est pas encore copiee.
+  ignore_errors: "{{ ansible_check_mode }}"

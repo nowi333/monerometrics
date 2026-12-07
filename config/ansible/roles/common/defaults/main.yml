@@ -32,3 +32,7 @@ common_apt_upgrade: true
 # Compte d'administration (SSH par cle via Tailscale, sudo sans mot de passe).
 common_admin_user: ops
 common_admin_pubkey_file: ~/.ssh/monerometrics/bastion.pub
+
+# Contournement de CVE-2026-139281 (conntrack IPv6, pas de noyau Ubuntu
+# corrige au 07/12/2026). Passer a false une fois le noyau corrige installe.
+common_cve_2026_139281_mitigation: true
