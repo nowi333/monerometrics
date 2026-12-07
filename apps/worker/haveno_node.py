@@ -8,9 +8,6 @@ n'ait pas a savoir d'ou vient le carnet.
 import os
 import grpc
 
-import grpc_pb2
-import grpc_pb2_grpc
-
 ADDR = os.getenv('HAVENO_NODE', 'haveno:3201')
 PASSWORD = os.getenv('HAVENO_API_PASSWORD', '')
 PICO = 1e12
@@ -22,6 +19,11 @@ def enabled() -> bool:
 
 def depth(currency: str, timeout: float = 20) -> dict:
     """Offres actives XMR/<currency> : asks = vendeurs de XMR, bids = acheteurs."""
+    # Stubs generes au build de l'image : importes ici pour que les tests
+    # tournent sans eux.
+    import grpc_pb2
+    import grpc_pb2_grpc
+
     meta = (('password', PASSWORD),)
     out = {'asks': [], 'bids': [], 'source': 'node'}
     with grpc.insecure_channel(ADDR) as ch:
