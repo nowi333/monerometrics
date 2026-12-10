@@ -14,6 +14,7 @@ const NEWS_BANNER = false
 import SectionNav from './SectionNav'
 import Freshness from './Freshness'
 import ErrorBoundary from './ErrorBoundary'
+import { scrollToSection } from './scrollToSection'
 
 const Documentation = lazy(() => import('./Documentation'))
 const Build = lazy(() => import('./Build'))
@@ -159,9 +160,8 @@ export default function App() {
   useEffect(() => {
     const id = window.location.hash.slice(1)
     if (!/^[a-z-]{1,30}$/.test(id)) return
-    const go = () => document.getElementById(id)?.scrollIntoView()
-    const timers = [300, 1200].map(ms => setTimeout(go, ms))
-    return () => timers.forEach(clearTimeout)
+    const timer = setTimeout(() => scrollToSection(id, { smooth: false }), 300)
+    return () => clearTimeout(timer)
   }, [])
 
   const navigate = (next) => {
@@ -176,7 +176,7 @@ export default function App() {
   const goToDonation = () => {
     navigate('dashboard')
     setTimeout(() => {
-      document.getElementById('donation')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      scrollToSection('donation')
     }, 50)
   }
 

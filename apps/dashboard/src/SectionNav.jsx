@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { scrollToSection } from './scrollToSection'
 
 const SECTIONS = ['consensus', 'crypto', 'mining', 'network', 'market', 'thorchain']
 
@@ -54,9 +55,9 @@ export default function SectionNav({ view }) {
     if (release.current) clearTimeout(release.current)
     // Filet de securite : si la section visee ne declenche jamais
     // l'observateur, le trait resterait fige sur ce choix.
-    release.current = setTimeout(() => { goingTo.current = null }, 1500)
+    release.current = setTimeout(() => { goingTo.current = null }, 4000)
     requestAnimationFrame(() => {
-      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      scrollToSection(id)
     })
   }
 
