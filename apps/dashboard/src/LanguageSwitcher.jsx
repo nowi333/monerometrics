@@ -68,7 +68,17 @@ export default function LanguageSwitcher() {
     }
   }, [open])
 
-  const select = (code) => { setLanguage(code); setOpen(false) }
+  const select = (code) => {
+    setLanguage(code)
+    setOpen(false)
+    // Sur l'accueil, l'URL suit la langue : /fr/ et /es/ sont les versions
+    // indexees. Les autres vues gardent leur adresse.
+    const p = window.location.pathname
+    if (/^\/((fr|es)\/?)?$/.test(p)) {
+      const next = code === 'en' ? '/' : `/${code}/`
+      if (next !== p) window.history.replaceState(window.history.state, '', next + window.location.hash)
+    }
+  }
 
   return (
     <div ref={ref} className="relative">

@@ -22,7 +22,7 @@ const Alerts = lazy(() => import('./Alerts'))
 
 // La vue est portee par le chemin : /docs, /build, /alerts, sinon le tableau de bord.
 function viewFromPath() {
-  const p = window.location.pathname.replace(/\/$/, '')
+  const p = window.location.pathname.replace(/^\/(fr|es)(?=\/|$)/, '').replace(/\/$/, '')
   return p === '/docs' ? 'docs' : p === '/build' ? 'build' : p === '/alerts' ? 'alerts' : 'dashboard'
 }
 // Chaque panneau garde son propre fichier, mais tous sont recuperes en tache de
@@ -167,7 +167,8 @@ export default function App() {
 
   const navigate = (next) => {
     setView(next)
-    const path = next === 'dashboard' ? '/' : `/${next}`
+    const lang = window.location.pathname.match(/^\/(fr|es)(?=\/|$)/)
+    const path = next === 'dashboard' ? (lang ? `/${lang[1]}/` : '/') : `/${next}`
     if (window.location.pathname.replace(/\/$/, '') !== path.replace(/\/$/, '')) {
       window.history.pushState({ view: next }, '', path + window.location.hash)
     }

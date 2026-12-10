@@ -2,14 +2,21 @@ import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
 import LanguageDetector from 'i18next-browser-languagedetector'
 
+// /fr/ et /es/ fixent la langue : ce sont les URL que les moteurs indexent.
+const detector = new LanguageDetector()
+detector.addDetector({
+  name: 'urlPrefix',
+  lookup: () => (window.location.pathname.match(/^\/(fr|es)(\/|$)/) || [])[1],
+})
+
 i18n
-  .use(LanguageDetector)
+  .use(detector)
   .use(initReactI18next)
   .init({
     fallbackLng: 'en',
     debug: false,
     detection: {
-      order: ['localStorage', 'navigator'],
+      order: ['urlPrefix', 'localStorage', 'navigator'],
       caches: ['localStorage'],
     },
     interpolation: {

@@ -15,6 +15,7 @@ from fastapi.responses import HTMLResponse, Response
 
 from db import get_pool
 import cards
+from learn_content import CHROME, LANGS, LEARN, RELATED
 
 SITE = 'https://monerometrics.net'
 router = APIRouter(prefix='/seo', include_in_schema=False)
@@ -113,10 +114,19 @@ LOGO = ('<svg width="36" height="18" viewBox="0 0 200 100" fill="none" aria-hidd
 
 
 def _layout(title: str, description: str, path: str, body: str, jsonld: str = '',
-            og: str = f'{SITE}/og-image.png?v=4') -> str:
+            og: str = f'{SITE}/og-image.png?v=4', lang: str = 'en', robots: str = '',
+            alternates: dict[str, str] | None = None) -> str:
+    c = CHROME[lang]
+    home = '/' if lang == 'en' else f'/{lang}/'
     nav = ''.join(f'<a href="{href}">{label}</a>' for href, label in NAV)
-    pages = ''.join(f'<a href="{href}">{label}</a>' for href, label in PAGES)
-    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
+    pages = ''.join(f'<a href="{href}">{c["learn"] if href == "/learn" else label}</a>'
+                    for href, label in PAGES)
+    pages = pages.replace('href="/learn"', f'href="{home}learn"' if lang != 'en' else 'href="/learn"')
+    head = f'<meta name="robots" content="{robots}">' if robots else ''
+    if alternates:
+        head += ''.join(f'<link rel="alternate" hreflang="{l}" href="{SITE}{e(u)}">' for l, u in alternates.items())
+        head += f'<link rel="alternate" hreflang="x-default" href="{SITE}{e(alternates["en"])}">'
+    return f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{e(title)}</title>
 <meta name="description" content="{e(description)}">
@@ -126,13 +136,11 @@ def _layout(title: str, description: str, path: str, body: str, jsonld: str = ''
 <meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(description)}">
 <meta property="og:url" content="{SITE}{e(path)}"><meta property="og:image" content="{e(og)}">
 <meta name="twitter:card" content="summary_large_image">
-<style>{CSS}</style>{jsonld}</head><body>
+{head}<style>{CSS}</style>{jsonld}</head><body>
 <header><div class="in"><a class="brand" href="/">{LOGO}monerometrics.net</a><nav>{nav}</nav>
-<a class="live" href="/"><i></i>Live dashboard</a></div></header>
-<main><p class="note"><b>Lightweight text version.</b> This page is a plain snapshot made for search engines and slow connections.
-The real monerometrics is the <a href="/"><b>live interactive dashboard</b></a>: live chain and fork visualizer, charts, block details, Haveno market. Strongly recommended.</p>{body}</main>
-<footer><div class="in dim"><p class="pages">{pages}</p>Reorg-aware observatory of the Monero network. Own node, every block indexed,
-free read-only <a href="/docs">API</a> and <a href="https://api.monerometrics.net/mcp">MCP server</a>. No tracking.</div></footer>
+<a class="live" href="{home}"><i></i>{c['live']}</a></div></header>
+<main><p class="note">{c['note'].format(home=home)}</p>{body}</main>
+<footer><div class="in dim"><p class="pages">{pages}</p>{c['footer']}</div></footer>
 </body></html>"""
 
 
@@ -203,13 +211,17 @@ async def block_page(height: int):
             f'<div class="card"><dl>{dl}</dl></div>{orphan_html}'
             f'<div class="nav">{prv}{nxt}</div>'
             f'<p class="cta">Explore the chain and its forks live in the <a href="/#consensus">chain visualizer</a>, '
-            f'or fetch this block as JSON: <code class="mono">GET https://api.monerometrics.net/chain/block/{e(canon["hash"])}</code></p>')
+            f'or fetch this block as JSON: <code class="mono">GET https://api.monerometrics.net/chain/block/{e(canon["hash"])}</code></p>'
+            + _related('block'))
+    # Seuls les blocs disputes (orphelin ou reorg) apportent quelque chose aux
+    # moteurs ; les autres restent consultables mais ne sont pas indexes.
+    robots = '' if orphans or fork else 'noindex, follow'
     page = _layout(f'Monero block {height:,} · {who} | monerometrics', desc, f'/block/{height}', body,
                    _breadcrumb([('monerometrics', '/'), (f'Block {height}', f'/block/{height}')]),
                    cards.register(f'block-{height}', f'Monero block {height:,}', [
                        ('Mined by', pool if pool and pool != 'unknown' else 'unattributed'),
                        ('Transactions', str(canon['tx_count'])),
-                       ('Orphans at height', str(len(orphans)))]))
+                       ('Orphans at height', str(len(orphans)))]), robots=robots)
     return _page(_store(key, page), 300)
 
 
@@ -328,7 +340,8 @@ async def pool_page(slug: str):
             f'<p><a class="live open" href="/#mining">Compare {e(name)} with every pool in the live dashboard →</a></p><div class="kpis">{kpis}</div>'
             f'<h2>Latest blocks</h2><div class="card"><table><thead><tr><th class="n">Height</th><th class="n">Time</th>'
             f'<th class="n">Tx</th><th class="n">Reward XMR</th><th>Attribution</th></tr></thead><tbody>{trs}</tbody></table></div>'
-            f'<p class="cta">Compare with every other pool on the <a href="/pools">pool distribution</a> page.</p>')
+            f'<p class="cta">Compare with every other pool on the <a href="/pools">pool distribution</a> page.</p>'
+            + _related('pool'))
     page = _layout(f'{name} Monero mining pool share & blocks | monerometrics', desc, f'/pool/{slug}', body,
                    _breadcrumb([('monerometrics', '/'), ('Mining pools', '/pools'), (name, f'/pool/{slug}')]),
                    cards.register(f'pool-{slug}', f'{name} · Monero mining pool',
@@ -550,87 +563,75 @@ async def haveno_page():
     return _page(_store('haveno', page), 1800)
 
 
-# Guides : du texte que les gens cherchent, chacun renvoyant vers les donnees.
-LEARN = {
-    'monero-reorg': (
-        'What is a Monero reorg?',
-        'How chain reorganizations happen on Monero, why deep reorgs matter for confirmations, and how to watch them live.',
-        '<p>A blockchain reorganization (reorg) happens when nodes switch from the chain they were following to a competing '
-        'branch with more cumulative work. Blocks on the abandoned branch become orphans; their transactions go back to the '
-        'mempool and are usually mined again in the new branch.</p>'
-        '<h2>Shallow reorgs are normal</h2><p>Two miners sometimes find a block at the same height within seconds. For a short '
-        'time, part of the network follows each block, until the next block settles it. A reorg of depth 1 is routine and '
-        'harmless. You can see every such case on the <a href="/orphans">orphan blocks</a> page.</p>'
-        '<h2>Deep reorgs are an attack signal</h2><p>When a miner or pool with a large share of the hashrate withholds blocks '
-        'and publishes a longer private branch at once, several blocks are replaced together. On 14 September 2025, an '
-        'alternate chain replaced 18 Monero blocks, past the ten confirmations most services treat as final. Payments that '
-        'looked confirmed can be reversed by a reorg that deep.</p>'
-        '<h2>What it means for confirmations</h2><p>Monero locks outputs for ten blocks, and most exchanges wait for ten '
-        'confirmations or more. That is safe against accidental forks, not against a miner who controls a large share of the '
-        'hashrate. The more concentrated mining is, the more confirmations a large payment deserves.</p>'
-        '<h2>Watch it live</h2><p>Our node records every reorg it sees, with its fork point and depth: '
-        '<a href="/reorgs">reorg history</a>. The <a href="/">dashboard</a> draws the chain and its forks in real time.</p>'),
-    'selfish-mining': (
-        'Selfish mining on Monero, explained',
-        'What selfish mining is, how it shows up in orphan blocks and reorgs, and how to check pool concentration on Monero.',
-        '<p>Selfish mining is a strategy where a miner keeps the blocks it finds private instead of publishing them at once. '
-        'While honest miners work on the public chain, the selfish miner extends its own branch, then publishes it when that '
-        'makes honest blocks lose the race. The honest blocks become orphans and their rewards are lost.</p>'
-        '<h2>Why it pays</h2><p>Above roughly a third of the hashrate, a selfish miner can earn more than its fair share, '
-        'because it wastes the work of others. With a majority of the hashrate, it can rewrite recent history at will.</p>'
-        '<h2>How it shows up in the data</h2><ul><li>More orphan blocks than usual, often lost by the same pools '
-        '(<a href="/orphans">orphan blocks</a>);</li><li>reorgs deeper than one block (<a href="/reorgs">reorg history</a>);</li>'
-        '<li>one pool\'s share of blocks rising quickly (<a href="/pools">pool distribution</a>).</li></ul>'
-        '<h2>The defense is decentralization</h2><p>No single pool should approach a third of the blocks. The Nakamoto '
-        'coefficient, the smallest number of pools that together produce more than half of the blocks, summarizes it in one '
-        'number. Mining on P2Pool or a small pool keeps it high.</p>'),
-    'pool-attribution': (
-        'How Monero blocks are attributed to mining pools',
-        'Why attributing Monero blocks to pools is hard, and how monerometrics verifies it with view keys and pool block lists.',
-        '<p>A Monero block does not say who mined it: the coinbase output goes to a one-time stealth address, unreadable '
-        'without the wallet\'s private view key. Attribution has to come from somewhere else.</p>'
-        '<h2>Proven by view key</h2><p>Some pools publish the view key of their payout wallet. With it, anyone can check '
-        'cryptographically that a block\'s coinbase output belongs to that pool. This is the strongest form of attribution.</p>'
-        '<h2>Listed by the pool</h2><p>Most pools publish the list of blocks they found. We match each block hash against those '
-        'lists. This depends on the pool being honest and on its API being up; a pool\'s list can also arrive late, so the most '
-        'recent blocks may be attributed with a delay.</p>'
-        '<h2>Unattributed stays unattributed</h2><p>Blocks that match no known pool are not guessed. They are counted as '
-        'unattributed, and they stay in the denominator of every share, so no pool looks larger than it is.</p>'
-        '<p>See the result on the <a href="/pools">pool distribution</a> page, or check a single block, for example '
-        'the <a href="/block/{tip}">latest block</a>.</p>'),
-}
+def _related(kind: str) -> str:
+    links = ''.join(f'<li><a href="/learn/{slug}">{e(LEARN[slug]["en"][0])}</a></li>' for slug in RELATED[kind])
+    return f'<h2>{CHROME["en"]["related"]}</h2><ul>{links}</ul>'
 
 
-@router.get('/learn')
-async def learn_index():
-    items = ''.join(f'<li><a href="/learn/{slug}">{e(t)}</a><br><span class="dim">{e(d)}</span></li>'
-                    for slug, (t, d, _) in LEARN.items())
-    body = ('<h1>Learn: the Monero network, explained with live data</h1>'
-            '<p class="lead">Short guides on how the Monero network behaves, each linked to the data behind it.</p>'
-            f'<ul style="line-height:1.9">{items}</ul>')
-    page = _layout('Learn: Monero reorgs, selfish mining and pool attribution | monerometrics',
-                   'Short guides on Monero reorgs, selfish mining and mining pool attribution, linked to live network data.',
-                   '/learn', body, _breadcrumb([('monerometrics', '/'), ('Learn', '/learn')]))
+def _learn_path(lang: str, slug: str = '') -> str:
+    base = '/learn' if lang == 'en' else f'/{lang}/learn'
+    return f'{base}/{slug}' if slug else base
+
+
+async def _learn_index(lang: str):
+    c = CHROME[lang]
+    items = ''.join(f'<li><a href="{_learn_path(lang, slug)}">{e(v[lang][0])}</a><br><span class="dim">{e(v[lang][1])}</span></li>'
+                    for slug, v in LEARN.items())
+    body = f'<h1>{e(c["learn_h1"])}</h1><p class="lead">{e(c["learn_lead"])}</p><ul style="line-height:1.9">{items}</ul>'
+    home = '/' if lang == 'en' else f'/{lang}/'
+    page = _layout(c['learn_title'], c['learn_desc'], _learn_path(lang), body,
+                   _breadcrumb([('monerometrics', home), (c['learn'], _learn_path(lang))]),
+                   lang=lang, alternates={l: _learn_path(l) for l in LANGS})
     return _page(page, 3600)
 
 
-@router.get('/learn/{slug}')
-async def learn_page(slug: str):
+async def _learn_page(lang: str, slug: str):
     if slug not in LEARN:
         raise HTTPException(404)
-    title, desc, text = LEARN[slug]
+    c = CHROME[lang]
+    title, desc, text = LEARN[slug][lang]
     if '{tip}' in text:
         async with get_pool().acquire() as conn:
             tip = await conn.fetchval('SELECT MAX(height) FROM blocks WHERE is_canonical')
         text = text.replace('{tip}', str(tip or 0))
+    path = _learn_path(lang, slug)
     article = (f'<script type="application/ld+json">{{"@context":"https://schema.org","@type":"Article",'
-               f'"headline":"{e(title)}","description":"{e(desc)}","url":"{SITE}/learn/{slug}",'
+               f'"headline":"{e(title)}","description":"{e(desc)}","url":"{SITE}{path}","inLanguage":"{lang}",'
                f'"publisher":{{"@type":"Organization","name":"monerometrics","url":"{SITE}"}}}}</script>')
-    body = f'<h1>{e(title)}</h1><p class="lead">{e(desc)}</p><article>{text}</article>'
-    page = _layout(f'{title} | monerometrics', desc, f'/learn/{slug}', body,
-                   _breadcrumb([('monerometrics', '/'), ('Learn', '/learn'), (title, f'/learn/{slug}')]) + article,
-                   cards.register(f'learn-{slug}', title, [], desc))
+    others = ''.join(f'<li><a href="{_learn_path(lang, s)}">{e(v[lang][0])}</a></li>' for s, v in LEARN.items() if s != slug)
+    body = (f'<h1>{e(title)}</h1><p class="lead">{e(desc)}</p><article>{text}</article>'
+            f'<h2>{c["others"]}</h2><ul>{others}</ul>')
+    home = '/' if lang == 'en' else f'/{lang}/'
+    page = _layout(f'{title} | monerometrics', desc, path, body,
+                   _breadcrumb([('monerometrics', home), (c['learn'], _learn_path(lang)), (title, path)]) + article,
+                   cards.register(f'learn-{slug}', LEARN[slug]['en'][0], [], LEARN[slug]['en'][1]) if lang == 'en'
+                   else f'{SITE}/og-image.png?v=4',
+                   lang=lang, alternates={l: _learn_path(l, slug) for l in LANGS})
     return _page(page, 3600)
+
+
+@router.get('/learn')
+async def learn_index():
+    return await _learn_index('en')
+
+
+@router.get('/learn/{slug}')
+async def learn_page(slug: str):
+    return await _learn_page('en', slug)
+
+
+@router.get('/{lang}/learn')
+async def learn_index_lang(lang: str):
+    if lang not in ('fr', 'es'):
+        raise HTTPException(404)
+    return await _learn_index(lang)
+
+
+@router.get('/{lang}/learn/{slug}')
+async def learn_page_lang(lang: str, slug: str):
+    if lang not in ('fr', 'es'):
+        raise HTTPException(404)
+    return await _learn_page(lang, slug)
 
 
 async def render_for_card(name: str):
@@ -663,16 +664,17 @@ async def sitemap():
                 "AND miner_pool <> 'unknown' AND timestamp_human >= NOW() - INTERVAL '30 days'")
             heights = await conn.fetch('''
                 SELECT height FROM blocks WHERE NOT is_canonical
-                UNION SELECT fork_point_height + 1 FROM reorgs_detected
-                UNION (SELECT height FROM blocks WHERE is_canonical ORDER BY height DESC LIMIT 2000)''')
+                UNION SELECT fork_point_height + 1 FROM reorgs_detected''')
         day = datetime.now(timezone.utc).strftime('%Y-%m-%d')
         urls = [('/', 'hourly', '1.0'), ('/pools', 'hourly', '0.9'), ('/reorgs', 'daily', '0.9'),
                 ('/orphans', 'daily', '0.8'), ('/hashrate', 'hourly', '0.9'), ('/fees', 'hourly', '0.8'),
                 ('/haveno', 'daily', '0.8'), ('/learn', 'weekly', '0.6'), ('/docs', 'weekly', '0.7'),
+                ('/build', 'weekly', '0.7'), ('/alerts', 'hourly', '0.7'), ('/fr/', 'hourly', '0.9'), ('/es/', 'hourly', '0.9'),
+                ('/fr/learn', 'weekly', '0.5'), ('/es/learn', 'weekly', '0.5'),
                 ('/confirmations', 'daily', '0.9'), ('/reports', 'monthly', '0.8')]
         import insights
         urls += [(f'/reports/{m}', 'yearly', '0.7') for m in insights.available_months()]
-        urls += [(f'/learn/{slug}', 'monthly', '0.7') for slug in LEARN]
+        urls += [(_learn_path(l, slug), 'monthly', '0.7') for slug in LEARN for l in LANGS]
         urls += [(f'/pool/{_slug(r["miner_pool"])}', 'daily', '0.6') for r in pools if _POOL_RE.fullmatch(r['miner_pool'])]
         urls += [(f'/block/{r["height"]}', 'monthly', '0.4') for r in heights]
         items = ''.join(f'<url><loc>{SITE}{e(u)}</loc><lastmod>{day}</lastmod><changefreq>{f}</changefreq>'
