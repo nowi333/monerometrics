@@ -16,6 +16,7 @@ TAGS = [
     {'name': 'Price and Haveno', 'description': 'Centralized spot price against the Haveno peer-to-peer market.'},
     {'name': 'Reports', 'description': 'Derived readings: confirmations to wait, and the monthly State of Monero mining report.'},
     {'name': 'Research', 'description': 'Published research that could weaken Monero cryptography, read for its effect on Monero.'},
+    {'name': 'Alerts', 'description': 'Reorgs, orphan-rate spikes, largest-pool share, Nakamoto coefficient and research-watch ratings, as JSON, RSS or signed webhooks.'},
     {'name': 'THORChain', 'description': 'Native XMR on THORChain: integration status, then swap flows once live.'},
 ]
 
@@ -55,6 +56,10 @@ ROUTES = {
     ('get', '/chain/fork-window'): ('Chain', 'Recent blocks with orphans',
         'The latest blocks, orphans included, each flagged when it is a fork point. `to` moves the top of the window down the chain.',
         '/chain/fork-window?limit=50'),
+    ('get', '/alerts'): ('Alerts', 'Latest alerts', '', '/alerts?limit=20'),
+    ('get', '/alerts/rss'): ('Alerts', 'Alerts as RSS', '', '/alerts/rss'),
+    ('post', '/alerts/webhooks'): ('Alerts', 'Register a webhook', '', None),
+    ('delete', '/alerts/webhooks/{hook_id}'): ('Alerts', 'Remove a webhook', '', None),
     ('get', '/reorgs'): ('Reorgs and orphans', 'Detected reorganizations',
         'Most recent reorganizations, newest first, with depth, fork point and number of displaced transactions.',
         '/reorgs?limit=20'),
@@ -140,7 +145,14 @@ Errors are JSON with a `detail` field. `400` for a range the endpoint refuses, `
 """
 
 
-def curl(method: str, example: str | None) -> str:
+def curl(method: str, example: str | None, path: str = '') -> str:
+    if path == '/alerts/webhooks':
+        return (f"curl -s -X POST {BASE}/alerts/webhooks \\\n"
+                f"  -H 'Content-Type: application/json' \\\n"
+                f"  -d '{{\"url\": \"https://example.com/hook\", \"kinds\": [\"reorg\", \"pool_share\"]}}'")
+    if method == 'delete':
+        return (f"curl -s -X DELETE {BASE}/alerts/webhooks/WEBHOOK_ID \\\n"
+                f"  -H 'Authorization: Bearer DELETE_TOKEN'")  # gitleaks:allow (placeholder)
     if method == 'post':
         return (f"curl -s -X POST {BASE}/chain/search \\\n"
                 f"  -H 'Content-Type: application/json' \\\n"
@@ -170,7 +182,7 @@ def enrich(schema: dict) -> dict:
             op['tags'] = [tag]
             op['summary'] = summary
             text = (op.get('description') or fallback).strip()
-            command = curl(method, example)
+            command = curl(method, example, path)
             op['description'] = '\n\n'.join(filter(None, [text, f'```bash\n{command}\n```']))
             op['x-codeSamples'] = [{'lang': 'Shell', 'label': 'curl', 'source': command}]
             op.setdefault('responses', {})['429'] = {'$ref': '#/components/responses/RateLimited'}

@@ -273,7 +273,7 @@ app.include_router(thorchain.router)
 app.include_router(research.router)
 app.include_router(insights.router)
 app.include_router(insights.pages)
-app.add_middleware(CORSMiddleware, allow_origins=['https://monerometrics.net', 'https://www.monerometrics.net', 'http://localhost:5173', 'http://localhost:4173'], allow_credentials=False, allow_methods=['GET', 'POST'], allow_headers=['*'],
+app.add_middleware(CORSMiddleware, allow_origins=['https://monerometrics.net', 'https://www.monerometrics.net', 'http://localhost:5173', 'http://localhost:4173'], allow_credentials=False, allow_methods=['GET', 'POST', 'DELETE'], allow_headers=['*'],
                    expose_headers=['RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset', 'Retry-After'])
 
 @app.exception_handler(404)
@@ -1932,3 +1932,118 @@ async def chain_fork_window(limit: int=Query(250, ge=10, le=1000), to: int | Non
         d['is_fork_point'] = d['height'] in fork_heights
         blocks.append(ForkBlock(**d))
     return ForkWindowResponse(tip_height=tip, blocks_count=len(blocks), reorgs_count=len(fork_heights), blocks=blocks)
+
+
+# --- Alertes : lecture, RSS, webhooks -----------------------------------------
+# Les alertes sont ecrites par le worker (apps/worker/alerts.py). Une inscription
+# rend un secret (pour verifier la signature HMAC des envois) et un jeton de
+# suppression ; seul le hachage du jeton est garde.
+
+import alertsfeed
+import hashlib
+import secrets as _secrets
+import socket
+import uuid
+from datetime import datetime
+from pydantic import BaseModel as _BaseModel, Field as _Field
+
+ALERT_WEBHOOK_CAP = int(os.getenv('ALERT_WEBHOOK_CAP', '500'))
+
+
+class WebhookCreate(_BaseModel):
+    url: str = _Field(..., max_length=512, description='https URL, port 443, public address')
+    kinds: list[str] = _Field(default_factory=lambda: list(alertsfeed.KINDS),
+                              description='Subset of reorg, orphans, pool_share, nakamoto, research')
+
+
+async def _alerts_rows(kind, limit):
+    async with get_pool().acquire() as conn:
+        try:
+            return await conn.fetch(
+                'SELECT id, created_at, kind, severity, title, body, data FROM alerts '
+                'WHERE ($1::text IS NULL OR kind = $1) ORDER BY id DESC LIMIT $2', kind, limit)
+        except asyncpg.UndefinedTableError:
+            return []
+
+
+class AlertItem(_BaseModel):
+    id: int
+    created_at: datetime
+    kind: str
+    severity: str
+    title: str
+    body: str
+    data: dict
+
+
+class AlertsResponse(_BaseModel):
+    count: int
+    kinds: list[str]
+    alerts: list[AlertItem]
+
+
+class WebhookCreated(_BaseModel):
+    id: str
+    kinds: list[str]
+    secret: str
+    delete_token: str
+    signature: str
+
+
+@app.get('/alerts', response_model=AlertsResponse)
+async def alerts_list(kind: str | None = Query(None, pattern='^(reorg|orphans|pool_share|nakamoto|research)$'),
+                      limit: int = Query(50, ge=1, le=200)):
+    """Latest reorg, orphan-rate, pool-share, Nakamoto and research-watch alerts."""
+    rows = await _alerts_rows(kind, limit)
+    return {'count': len(rows), 'kinds': list(alertsfeed.KINDS), 'alerts': [
+        {'id': r['id'], 'created_at': r['created_at'], 'kind': r['kind'], 'severity': r['severity'],
+         'title': r['title'], 'body': r['body'],
+         'data': json.loads(r['data']) if isinstance(r['data'], str) else r['data']} for r in rows]}
+
+
+@app.get('/alerts/rss', response_model=None)
+async def alerts_rss(kind: str | None = Query(None, pattern='^(reorg|orphans|pool_share|nakamoto|research)$')):
+    """The same alerts as an RSS 2.0 feed."""
+    rows = await _alerts_rows(kind, 50)
+    self_url = 'https://api.monerometrics.net/alerts/rss' + (f'?kind={kind}' if kind else '')
+    return Response(content=alertsfeed.rss([dict(r) for r in rows], self_url),
+                    media_type='application/rss+xml; charset=utf-8')
+
+
+@app.post('/alerts/webhooks', response_model=WebhookCreated, status_code=201)
+async def alerts_webhook_create(body: WebhookCreate):
+    """Register a webhook. Keep the returned secret and token: they are shown once."""
+    kinds = sorted(set(body.kinds))
+    if not kinds or any(k not in alertsfeed.KINDS for k in kinds):
+        raise HTTPException(422, f'kinds must be a subset of {list(alertsfeed.KINDS)}')
+    if not alertsfeed.valid_url(body.url):
+        raise HTTPException(422, 'url must be https on port 443, without credentials, on a public host')
+    host = body.url.split('://', 1)[1].split('/', 1)[0].split('?', 1)[0].split(':')[0].strip('[]')
+    try:
+        infos = await asyncio.get_running_loop().getaddrinfo(host, 443, proto=socket.IPPROTO_TCP)
+    except OSError:
+        raise HTTPException(422, 'host does not resolve')
+    if not alertsfeed.all_public([i[4][0] for i in infos]):
+        raise HTTPException(422, 'host resolves to a non-public address')
+    hook_id, secret, token = uuid.uuid4(), _secrets.token_hex(32), _secrets.token_urlsafe(32)
+    async with get_pool().acquire() as conn:
+        n = await conn.fetchval('SELECT COUNT(*) FROM alert_webhooks WHERE disabled_at IS NULL')
+        if n >= ALERT_WEBHOOK_CAP:
+            raise HTTPException(503, 'webhook capacity reached, use the RSS feed')
+        await conn.execute('INSERT INTO alert_webhooks (id, url, kinds, secret, token_hash) VALUES ($1, $2, $3, $4, $5)',
+                           hook_id, body.url, kinds, secret, hashlib.sha256(token.encode()).hexdigest())
+    return {'id': str(hook_id), 'kinds': kinds, 'secret': secret, 'delete_token': token,
+            'signature': 'X-Monerometrics-Signature: sha256=HMAC_SHA256(secret, raw body)'}
+
+
+@app.delete('/alerts/webhooks/{hook_id}', response_model=None, status_code=204)
+async def alerts_webhook_delete(hook_id: uuid.UUID, request: Request):
+    """Remove a webhook, with `Authorization: Bearer <delete_token>`."""
+    auth = request.headers.get('authorization', '')
+    token = auth[7:] if auth.lower().startswith('bearer ') else ''
+    async with get_pool().acquire() as conn:
+        stored = await conn.fetchval('SELECT token_hash FROM alert_webhooks WHERE id = $1', hook_id)
+        if not stored or not token or not _secrets.compare_digest(stored, hashlib.sha256(token.encode()).hexdigest()):
+            raise HTTPException(404, 'unknown webhook or wrong token')
+        await conn.execute('DELETE FROM alert_webhooks WHERE id = $1', hook_id)
+    return Response(status_code=204)

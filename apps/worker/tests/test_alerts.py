@@ -1,0 +1,66 @@
+import os
+import sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import alerts
+
+
+def test_pool_levels():
+    assert alerts.pool_level(39.9) == 0
+    assert alerts.pool_level(40) == 1
+    assert alerts.pool_level(50.1) == 2
+
+
+def test_pool_alert_only_on_change():
+    assert alerts.pool_alert(1, 1, 'p', 45, 'd') is None
+    up = alerts.pool_alert(1, 2, 'p', 51, 'd')
+    assert up['severity'] == 'critical' and '50%' in up['body']
+    down = alerts.pool_alert(2, 0, 'p', 30, 'd')
+    assert down['severity'] == 'info' and down['dedup_key'] != up['dedup_key']
+
+
+def test_nakamoto():
+    assert alerts.nakamoto([60, 20, 20], 100) == 1
+    assert alerts.nakamoto([30, 30, 20, 20], 100) == 2
+    assert alerts.nakamoto([], 100) == 0
+    assert alerts.nakamoto_level(2) == 1 and alerts.nakamoto_level(3) == 0
+    assert alerts.nakamoto_alert(0, 1, 2, 'd')['severity'] == 'warning'
+    assert alerts.nakamoto_alert(0, 1, 1, 'd')['severity'] == 'critical'
+
+
+def test_orphan_spike():
+    base = [1, 0, 2, 1, 1, 0, 1, 2, 1, 0]
+    assert not alerts.orphan_spike(3, base)
+    assert alerts.orphan_spike(8, base)
+    assert not alerts.orphan_spike(8, base[:3])
+
+
+def test_reorg_alert():
+    a = alerts.reorg_alert({'id': 7, 'depth': 3, 'fork_point_height': 100, 'affected_tx_count': 4,
+                            'old_chain_tip_hash': 'a', 'new_chain_tip_hash': 'b'})
+    assert a['dedup_key'] == 'reorg:7' and a['severity'] == 'warning'
+
+
+def test_research_alert():
+    a = alerts.research_alert('x', 'https://arxiv.org/abs/1', {'level': 2, 'title': 'T', 'text': {'en': 'E'}})
+    assert a['title'] == 'Research watch (moderate): T' and a['body'] == 'E'
+
+
+def test_url_rules():
+    assert alerts.valid_url('https://example.com/hook')
+    assert not alerts.valid_url('http://example.com/hook')
+    assert not alerts.valid_url('https://example.com:8443/hook')
+    assert not alerts.valid_url('https://u:p@example.com/')
+
+
+def test_public_address_rejects_private(monkeypatch):
+    def fake(addrs):
+        return lambda *a, **k: [(0, 0, 0, '', (x, 443)) for x in addrs]
+    monkeypatch.setattr(alerts.socket, 'getaddrinfo', fake(['93.184.216.34']))
+    assert alerts.public_address('h') == '93.184.216.34'
+    for bad in (['10.0.0.1'], ['93.184.216.34', '127.0.0.1'], ['100.64.1.2'], ['::ffff:192.168.1.1'], ['169.254.169.254']):
+        monkeypatch.setattr(alerts.socket, 'getaddrinfo', fake(bad))
+        assert alerts.public_address('h') is None, bad
+
+
+def test_signature():
+    assert alerts.sign('s', b'{}') == 'sha256=' + __import__('hmac').new(b's', b'{}', 'sha256').hexdigest()

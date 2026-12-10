@@ -18,11 +18,12 @@ import { scrollToSection } from './scrollToSection'
 
 const Documentation = lazy(() => import('./Documentation'))
 const Build = lazy(() => import('./Build'))
+const Alerts = lazy(() => import('./Alerts'))
 
-// La vue est portee par le chemin : /docs, /build, sinon le tableau de bord.
+// La vue est portee par le chemin : /docs, /build, /alerts, sinon le tableau de bord.
 function viewFromPath() {
   const p = window.location.pathname.replace(/\/$/, '')
-  return p === '/docs' ? 'docs' : p === '/build' ? 'build' : 'dashboard'
+  return p === '/docs' ? 'docs' : p === '/build' ? 'build' : p === '/alerts' ? 'alerts' : 'dashboard'
 }
 // Chaque panneau garde son propre fichier, mais tous sont recuperes en tache de
 // fond une fois la page affichee : en defilant, le code est deja la.
@@ -189,6 +190,20 @@ export default function App() {
         <Logo onClick={() => { window.location.href = '/' }} />
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
+            onClick={() => navigate(view === 'alerts' ? 'dashboard' : 'alerts')}
+            title={t('alerts.nav')}
+            aria-label={t('alerts.nav')}
+            aria-current={view === 'alerts' ? 'page' : undefined}
+            className="h-10 w-10 lg:w-auto lg:px-3 lg:gap-1.5 inline-flex items-center justify-center rounded-lg border hover:opacity-80 transition-opacity"
+            style={{ borderColor: view === 'alerts' ? 'var(--color-accent)' : 'var(--color-border)', color: view === 'alerts' ? 'var(--color-accent)' : 'var(--color-text)' }}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+              <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+            </svg>
+            <span className="hidden lg:inline text-sm font-medium whitespace-nowrap">{t('alerts.nav')}</span>
+          </button>
+          <button
             onClick={() => navigate(view === 'build' ? 'dashboard' : 'build')}
             title={t('build.nav')}
             aria-label={t('build.nav')}
@@ -251,7 +266,7 @@ export default function App() {
             {t('state.loading')}
           </div>
         }>
-          {view === 'build' ? <Build /> : <Documentation />}
+          {view === 'build' ? <Build /> : view === 'alerts' ? <Alerts /> : <Documentation />}
         </Suspense>
       ) : <>
       <Guard><StatusBanner /></Guard>

@@ -13,6 +13,7 @@ import psycopg
 from prometheus_client import start_http_server, Counter, Gauge
 import pools
 import pool_proofs
+import alerts
 import research
 import review
 MONEROD_URL = os.getenv('MONEROD_URL', 'http://monerod:18081')
@@ -49,6 +50,7 @@ HAVENO_SYNC_INTERVAL = int(os.getenv('HAVENO_SYNC_INTERVAL', '3600'))
 HAVENO_OFFER_INTERVAL = int(os.getenv('HAVENO_OFFER_INTERVAL', '600'))
 FEE_INTERVAL = int(os.getenv('FEE_INTERVAL', '300'))
 RESEARCH_INTERVAL = int(os.getenv('RESEARCH_INTERVAL', '600'))
+ALERTS_INTERVAL = int(os.getenv('ALERTS_INTERVAL', '300'))
 FEE_RETENTION_DAYS = int(os.getenv('FEE_RETENTION_DAYS', '400'))
 ATOMIC_UNITS = Decimal(10) ** 12
 logging.basicConfig(level=logging.INFO, format='%(asctime)s [%(levelname)s] %(message)s', stream=sys.stdout)
@@ -765,6 +767,26 @@ def _research_loop() -> None:
             time.sleep(RESEARCH_INTERVAL)
 
 
+def _alerts_loop() -> None:
+    """Alertes de reorg et de centralisation : la detection ne lit que la
+    base, mais la livraison attend des serveurs tiers, d'ou un fil a part."""
+    try:
+        alerts.ensure_tables(DATABASE_URL)
+    except Exception as e:
+        log.warning(f'alerts schema failed: {e}')
+        return
+    with alerts.make_client() as client:
+        while True:
+            try:
+                n = alerts.detect(DATABASE_URL)
+                if n:
+                    log.info(f'Alerts: {n} new')
+                alerts.deliver(DATABASE_URL, client)
+            except Exception as e:
+                log.warning(f'alerts failed: {e}')
+            time.sleep(ALERTS_INTERVAL)
+
+
 def _mark_alive() -> None:
     # Appele seulement quand un tour a abouti : un worker dont chaque tour
     # echoue doit laisser vieillir son battement, pour que la sonde et
@@ -804,6 +826,7 @@ def index_loop() -> None:
             log.warning(f'haveno schema failed: {e}')
         threading.Thread(target=_market_loop, name='market', daemon=True).start()
         threading.Thread(target=_research_loop, name='research', daemon=True).start()
+        threading.Thread(target=_alerts_loop, name='alerts', daemon=True).start()
         while True:
             try:
                 maybe_refresh_pool_index(http_client)

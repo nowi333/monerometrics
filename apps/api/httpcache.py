@@ -40,6 +40,8 @@ FIXED_TTL = {
     '/chain/window': 30,
     '/chain/fork-window': 30,
     '/orphans/recent': 60,
+    '/alerts': 60,
+    '/alerts/rss': 300,
     '/reorgs': 60,
     '/reorgs/stats': 60,
     '/haveno/trades': 300,

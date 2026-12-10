@@ -3,7 +3,7 @@ import i18n from './i18n'
 
 const isOnion = typeof window !== 'undefined' && window.location.hostname.endsWith('.onion')
 
-const API_BASE = isOnion
+export const API_BASE = isOnion
   ? '/api'
   : import.meta.env.VITE_API_URL || 'https://api.monerometrics.net'
 
