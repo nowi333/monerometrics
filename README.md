@@ -10,6 +10,27 @@
 
 **monerometrics is community-funded.** A [Kuno campaign](https://kuno.anne.media/fundraiser/xyf8/) funds the next two years: hosting, FCMP++ readiness, free reorg alerts, open data export and a second node.
 
+<h3 align="center">Sponsors</h3>
+
+<table align="center">
+  <tr>
+    <td align="center" width="260">
+      <a href="https://trocador.app"><img src="apps/dashboard/public/supporters/trocador.png" alt="Trocador" height="72"></a><br>
+      <a href="https://trocador.app"><b>Trocador</b></a><br>
+      <sub>Privacy-focused swap aggregator</sub><br>
+      <sub>Sponsors the chain visualizer</sub>
+    </td>
+    <td align="center" width="260">
+      <a href="https://wizardswap.io"><img src="apps/dashboard/public/supporters/wizardswap.png" alt="WizardSwap" height="72"></a><br>
+      <a href="https://wizardswap.io"><b>WizardSwap</b></a><br>
+      <sub>No-KYC crypto exchange</sub><br>
+      <sub>Sponsors the orphan blocks chart</sub>
+    </td>
+  </tr>
+</table>
+
+<p align="center"><sub>Thank you for backing open Monero network data. <a href="https://monerometrics.net/#donation">Become a supporter</a></sub></p>
+
 `monerometrics` measures and historizes the health of the Monero network: network hashrate,
 block time, mempool state, mining-pool distribution and, above all, **chain reorganizations
 (reorgs) and orphan blocks**, which most block explorers surface poorly.
