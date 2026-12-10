@@ -27,6 +27,13 @@ const Flow = ({ reverse }) => (
   </div>
 )
 
+// « 17 h 40 min » : lisible dans les trois langues sans traduction.
+function duration(sec) {
+  const h = Math.floor(sec / 3600)
+  const m = Math.floor((sec % 3600) / 60)
+  return h ? `${h} h ${String(m).padStart(2, '0')} min` : `${m} min`
+}
+
 const WATCH = ['volume', 'netflow', 'depth', 'cost', 'large', 'health']
 
 function Check({ done, label }) {
@@ -43,12 +50,14 @@ function Check({ done, label }) {
 }
 
 export default function ThorchainSoon() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { data } = usePolledData(
     // L'age se calcule a la reception : Date.now() n'a pas sa place dans le rendu.
-    () => api.thorchainStatus().then(d => d && { ...d, age: d.checked_at ? Date.now() / 1000 - d.checked_at : null }),
+    () => api.thorchainStatus().then(d => d && { ...d, received: Date.now(), age: d.checked_at ? Date.now() / 1000 - d.checked_at : null }),
     d => d && d.source, [], 600000)
   const pool = data?.pool
+  const up = data?.upgrade
+  const lang = i18n.language
   const ago = data?.age != null ? timeAgo(Math.max(0, data.age)) : null
 
   return (
@@ -83,10 +92,25 @@ export default function ThorchainSoon() {
         <div className="rounded-md border p-4" style={{ borderColor: 'var(--color-border)', background: 'var(--color-bg-elevated)' }}>
           <h4 className="text-xs uppercase tracking-wide mb-3" style={{ color: 'var(--color-dim)' }}>{t('thorchain.statusTitle')}</h4>
           <ul className="space-y-2">
+            {up && !up.active && <Check done={up.approved} label={t('thorchain.checkUpgrade', { name: up.name })} />}
+            {up && <Check done={up.active} label={t('thorchain.checkUpgradeLive', { name: up.active ? up.current : up.name })} />}
             <Check done={!!pool} label={t('thorchain.checkPool')} />
             <Check done={!!data?.inbound_address} label={t('thorchain.checkVault')} />
             <Check done={!!data?.live} label={t('thorchain.checkTrading')} />
           </ul>
+          {up && !up.active && up.height && (
+            <div className="text-xs mt-3 rounded-md p-2 border" style={{ borderColor: 'var(--color-border)', color: 'var(--color-text-secondary)' }}>
+              <div className="font-semibold" style={{ color: 'var(--color-text)' }}>{t('thorchain.upgradeAt', { height: up.height.toLocaleString(lang) })}</div>
+              <div>{up.eta && up.eta * 1000 > (data?.received || 0)
+                ? t('thorchain.upgradeIn', {
+                  time: duration(up.eta - data.received / 1000),
+                  when: new Date(up.eta * 1000).toLocaleString(lang, { weekday: 'short', hour: '2-digit', minute: '2-digit' }),
+                })
+                : t('thorchain.upgradeSoon')}</div>
+              {up.approved && <div>{t('thorchain.upgradeVotes', { pct: up.approved_percent.toLocaleString(lang, { maximumFractionDigits: 1 }) })}</div>}
+              <div className="mt-1" style={{ color: 'var(--color-dim)' }}>{t('thorchain.upgradeNote', { name: up.name })}</div>
+            </div>
+          )}
           {pool && (
             <p className="text-xs mt-3" style={{ color: 'var(--color-text-secondary)' }}>
               {t('thorchain.depth', { xmr: pool.xmr_depth.toLocaleString(undefined, { maximumFractionDigits: 1 }), status: pool.status })}

@@ -15,3 +15,17 @@ def test_live():
 def test_halted():
     s = summarize([{'asset': 'XMR.XMR', 'status': 'Available'}], [{'chain': 'XMR', 'halted': False}], {'HALTXMRTRADING': 1})
     assert s['halted'] and not s['live']
+
+
+def test_upgrade_countdown():
+    from thorchain import upgrade
+    u = upgrade([{'name': '3.22.0', 'height': 29048000, 'approved': True, 'approved_percent': '74.74'}],
+                {'current': '3.21.6'}, 29037293, 1000)
+    assert not u['active'] and u['blocks_left'] == 10707 and u['eta'] == 1000 + 10707 * 6
+    assert u['approved_percent'] == 74.74
+
+
+def test_upgrade_done():
+    from thorchain import upgrade
+    u = upgrade([{'name': '3.22.0', 'height': 29048000, 'approved': True}], {'current': '3.22.0'}, 29048010, 0)
+    assert u['active'] and u['name'] == '3.22.0'

@@ -13,8 +13,43 @@ from fastapi import APIRouter
 router = APIRouter()
 
 THORNODE = 'https://gateway.liquify.com/chain/thorchain_api/thorchain'
-TTL = 600
+TTL = 300
 _cache: dict = {'at': 0.0, 'data': None}
+
+
+BLOCK_SECONDS = 6  # cadence cible des blocs THORChain
+
+
+def _ver(v: str) -> tuple:
+    try:
+        return tuple(int(x) for x in str(v).split('.')[:3])
+    except ValueError:
+        return (0,)
+
+
+def upgrade(proposals: list, version: dict, height: int | None, now: float) -> dict | None:
+    """La prochaine mise a jour du reseau votee par les noeuds, avec son compte a rebours.
+
+    XMR arrive avec la 3.22 : tant qu'elle n'est pas active, c'est la premiere
+    etape de la liste.
+    """
+    current = version.get('current')
+    ahead = [p for p in proposals if _ver(p.get('name')) > _ver(current)]
+    if not ahead:
+        return {'name': current, 'active': True, 'current': current} if current else None
+    p = max(ahead, key=lambda x: (bool(x.get('approved')), _ver(x.get('name'))))
+    at = int(p.get('height') or 0)
+    left = max(0, at - height) if height and at else None
+    return {
+        'name': p.get('name'),
+        'current': current,
+        'active': False,
+        'approved': bool(p.get('approved')),
+        'approved_percent': float(p.get('approved_percent') or 0),
+        'height': at or None,
+        'blocks_left': left,
+        'eta': int(now + left * BLOCK_SECONDS) if left is not None else None,
+    }
 
 
 def summarize(pools: list, inbound: list, mimir: dict) -> dict:
@@ -49,12 +84,21 @@ async def thorchain_status():
             pools = (await client.get(f'{THORNODE}/pools')).json()
             inbound = (await client.get(f'{THORNODE}/inbound_addresses')).json()
             mimir = (await client.get(f'{THORNODE}/mimir')).json()
-        data = {**summarize(pools, inbound, mimir), 'checked_at': int(now), 'source': 'thornode'}
+            try:
+                proposals = (await client.get(f'{THORNODE}/upgrade_proposals')).json()
+                version = (await client.get(f'{THORNODE}/version')).json()
+                last = (await client.get(f'{THORNODE}/lastblock')).json()
+                height = int(last[0]['thorchain']) if last else None
+                up = upgrade(proposals if isinstance(proposals, list) else [], version, height, now)
+            except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError):
+                up, height = None, None
+        data = {**summarize(pools, inbound, mimir), 'upgrade': up, 'height': height,
+                'checked_at': int(now), 'source': 'thornode'}
     except (httpx.HTTPError, ValueError):
         if _cache['data']:
             return _cache['data']
         data = {'live': False, 'pool': None, 'inbound_address': False, 'halted': False,
-                'mimir': {}, 'chains_live': [], 'checked_at': int(now), 'source': 'unavailable'}
+                'mimir': {}, 'chains_live': [], 'upgrade': None, 'height': None, 'checked_at': int(now), 'source': 'unavailable'}
         return data
     _cache.update(at=now, data=data)
     return data
