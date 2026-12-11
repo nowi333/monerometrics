@@ -29,3 +29,16 @@ def test_upgrade_done():
     from thorchain import upgrade
     u = upgrade([{'name': '3.22.0', 'height': 29048000, 'approved': True}], {'current': '3.22.0'}, 29048010, 0)
     assert u['active'] and u['name'] == '3.22.0'
+
+
+def test_readiness():
+    from thorchain import readiness
+    nodes = [{'status': 'Active', 'version': '3.22.0', 'observe_chains': [{'chain': 'BTC'}, {'chain': 'XMR'}]},
+             {'status': 'Active', 'version': '3.22.0', 'observe_chains': [{'chain': 'BTC'}]},
+             {'status': 'Active', 'version': '3.21.6', 'observe_chains': None},
+             {'status': 'Standby', 'version': '3.22.0', 'observe_chains': [{'chain': 'XMR'}]}]
+    votes = [{'key': 'HaltXMRChain', 'value': 0}, {'key': 'HALTXMRCHAIN', 'value': 0}, {'key': 'HaltETHChain', 'value': 1}]
+    r = readiness(nodes, votes)
+    assert r['active'] == 3 and r['xmr_observing'] == 1 and r['quorum'] == 2
+    assert r['versions'] == {'3.22.0': 2, '3.21.6': 1}
+    assert r['xmr_votes'] == [{'key': 'HALTXMRCHAIN', 'value': '0', 'nodes': 2}]

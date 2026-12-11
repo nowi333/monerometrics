@@ -36,15 +36,34 @@ function duration(sec) {
 
 const WATCH = ['volume', 'netflow', 'depth', 'cost', 'large', 'health']
 
-function Check({ done, label }) {
+const ST = {
+  done: { c: 'var(--color-success)', bg: 'var(--color-success-bg)', b: 'var(--color-success-border)' },
+  now: { c: 'var(--color-accent)', bg: 'rgba(255,102,0,0.10)', b: 'var(--color-accent)' },
+  next: { c: 'var(--color-dim)', bg: 'transparent', b: 'var(--color-border-strong)' },
+}
+
+// Une etape de la feuille de route : pastille, titre, mesure et barre si on en a une.
+function Step({ i, state, title, meta, bar, children }) {
+  const { t } = useTranslation()
+  const s = ST[state]
   return (
-    <li className="flex items-center gap-2 text-sm">
-      <span className="inline-flex items-center justify-center w-5 h-5 rounded-full text-xs shrink-0"
-        style={done
-          ? { background: 'var(--color-success-bg)', color: 'var(--color-success)', border: '1px solid var(--color-success-border)' }
-          : { color: 'var(--color-dim)', border: '1px dashed var(--color-border-strong)' }}
-        aria-hidden="true">{done ? '✓' : ''}</span>
-      <span style={{ color: done ? 'var(--color-text)' : 'var(--color-text-secondary)' }}>{label}</span>
+    <li className="relative pl-10 pb-4 last:pb-0">
+      <span className="absolute left-[13px] top-7 bottom-0 w-px last:hidden" style={{ background: 'var(--color-border)' }} aria-hidden="true" />
+      <span className="absolute left-0 top-0 w-7 h-7 rounded-full inline-flex items-center justify-center text-xs font-semibold"
+        style={{ color: s.c, background: s.bg, border: `1.5px ${state === 'next' ? 'dashed' : 'solid'} ${s.b}` }} aria-hidden="true">
+        {state === 'done' ? '✓' : i}
+      </span>
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <span className="text-sm font-medium" style={{ color: state === 'next' ? 'var(--color-text-secondary)' : 'var(--color-text)' }}>{title}</span>
+        <span className="text-[10px] uppercase tracking-wide" style={{ color: s.c }}>{t(`thorchain.${state}`)}</span>
+      </div>
+      {meta && <div className="text-xs mt-0.5" style={{ color: 'var(--color-dim)' }}>{meta}</div>}
+      {bar != null && (
+        <div className="h-1.5 rounded-full mt-1.5 max-w-xs overflow-hidden" style={{ background: 'var(--color-border)' }}>
+          <div className="h-full rounded-full" style={{ width: `${Math.min(100, Math.max(2, bar * 100))}%`, background: s.c }} />
+        </div>
+      )}
+      {children}
     </li>
   )
 }
@@ -54,11 +73,57 @@ export default function ThorchainSoon() {
   const { data } = usePolledData(
     // L'age se calcule a la reception : Date.now() n'a pas sa place dans le rendu.
     () => api.thorchainStatus().then(d => d && { ...d, received: Date.now(), age: d.checked_at ? Date.now() / 1000 - d.checked_at : null }),
-    d => d && d.source, [], 600000)
+    d => d && d.source, [], 300000)
+  const lang = i18n.language
   const pool = data?.pool
   const up = data?.upgrade
-  const lang = i18n.language
+  const nodes = data?.nodes
   const ago = data?.age != null ? timeAgo(Math.max(0, data.age)) : null
+  const total = nodes?.active || 0
+  const q = nodes?.quorum || 0
+  const vote = nodes?.xmr_votes?.[0]
+  const num = n => Number(n).toLocaleString(lang)
+
+  // Chaque etape est faite si elle-meme ou une suivante l'est : un vault publie
+  // prouve que la chaine a ete activee, meme si on a rate le vote.
+  const raw = [
+    !!up?.active,
+    !!q && (nodes?.xmr_observing || 0) >= q,
+    !!q && (vote?.nodes || 0) >= q,
+    !!data?.inbound_address,
+    !!data?.live,
+  ]
+  const done = raw.map((_, i) => raw.slice(i).some(Boolean))
+  const cur = done.indexOf(false)
+  const state = i => (done[i] ? 'done' : i === cur ? 'now' : 'next')
+
+  const steps = [
+    {
+      title: t('thorchain.s.upgrade', { name: up?.active ? up.current : up?.name || '3.22.0' }),
+      meta: up?.active
+        ? t('thorchain.s.upgradeDone', { n: nodes?.versions?.[up.current] ?? '?', total: total || '?', name: up.current })
+        : up?.approved ? t('thorchain.s.upgradeVote', { pct: num(up.approved_percent) }) : null,
+      extra: up && !up.active && up.height && (
+        <div className="text-xs mt-1" style={{ color: 'var(--color-text-secondary)' }}>
+          {t('thorchain.upgradeAt', { height: up.height.toLocaleString(lang) })} · {up.eta && up.eta * 1000 > (data?.received || 0)
+            ? t('thorchain.upgradeIn', { time: duration(up.eta - data.received / 1000), when: new Date(up.eta * 1000).toLocaleString(lang, { weekday: 'short', hour: '2-digit', minute: '2-digit' }) })
+            : t('thorchain.upgradeSoon')}
+        </div>
+      ),
+    },
+    {
+      title: t('thorchain.s.nodes'),
+      meta: total ? t('thorchain.s.nodesMeta', { n: nodes.xmr_observing, total, q }) : null,
+      bar: total ? nodes.xmr_observing / q : null,
+    },
+    {
+      title: t('thorchain.s.vote'),
+      meta: !total ? null : vote ? t('thorchain.s.voteMeta', { n: vote.nodes, q }) : t('thorchain.s.voteNone', { q, total }),
+      bar: total ? (vote?.nodes || 0) / q : null,
+    },
+    { title: t('thorchain.s.vault'), meta: data?.inbound_address ? t('thorchain.s.vaultMeta') : null },
+    { title: t('thorchain.s.pool'), meta: pool ? t('thorchain.s.poolMeta', { xmr: pool.xmr_depth.toLocaleString(lang, { maximumFractionDigits: 1 }) }) : null },
+  ]
 
   return (
     <Panel
@@ -67,7 +132,7 @@ export default function ThorchainSoon() {
       control={
         <span className="text-xs font-semibold px-2 py-1 rounded-full uppercase tracking-wide"
           style={{ color: 'var(--color-accent)', border: '1px solid var(--color-accent)' }}>
-          {data?.live ? t('thorchain.live') : t('thorchain.soon')}
+          {data?.live ? t('thorchain.live') : t('thorchain.stepOf', { n: Math.max(1, cur + 1), total: steps.length })}
         </span>
       }
     >
@@ -78,62 +143,41 @@ export default function ThorchainSoon() {
         @media (prefers-reduced-motion: reduce) { .tc-flow { animation: none; display: none } }
       `}</style>
 
-      <div className="flex items-center gap-2 sm:gap-4 max-w-md mx-auto my-4" aria-hidden="true">
-        <Node label="BTC" sub="native" />
-        <Flow />
-        <Node label="RUNE" sub="pool" />
-        <Flow reverse />
-        <Node label="XMR" sub="native" accent />
-      </div>
-
-      <p className="text-sm leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>{t('thorchain.lead')}</p>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mt-5">
-        <div className="rounded-md border p-4" style={{ borderColor: 'var(--color-border)', background: 'var(--color-bg-elevated)' }}>
-          <h4 className="text-xs uppercase tracking-wide mb-3" style={{ color: 'var(--color-dim)' }}>{t('thorchain.statusTitle')}</h4>
-          <ul className="space-y-2">
-            {up && !up.active && <Check done={up.approved} label={t('thorchain.checkUpgrade', { name: up.name })} />}
-            {up && <Check done={up.active} label={t('thorchain.checkUpgradeLive', { name: up.active ? up.current : up.name })} />}
-            <Check done={!!pool} label={t('thorchain.checkPool')} />
-            <Check done={!!data?.inbound_address} label={t('thorchain.checkVault')} />
-            <Check done={!!data?.live} label={t('thorchain.checkTrading')} />
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+        <div className="lg:col-span-2">
+          <div className="flex items-center gap-2 sm:gap-3 max-w-xs my-2" aria-hidden="true">
+            <Node label="BTC" sub="native" />
+            <Flow />
+            <Node label="RUNE" sub="pool" />
+            <Flow reverse />
+            <Node label="XMR" sub="native" accent />
+          </div>
+          <p className="text-sm leading-relaxed mt-3" style={{ color: 'var(--color-text-secondary)' }}>{t('thorchain.lead2')}</p>
+          <p className="text-xs mt-4 mb-2" style={{ color: 'var(--color-dim)' }}>{t('thorchain.watchLead')}</p>
+          <ul className="flex flex-wrap gap-1.5">
+            {WATCH.map(k => (
+              <li key={k} title={t(`thorchain.w.${k}Desc`)} className="text-xs px-2.5 py-1 rounded-full border"
+                style={{ borderColor: 'var(--color-border)', color: 'var(--color-text-secondary)' }}>{t(`thorchain.w.${k}`)}</li>
+            ))}
           </ul>
-          {up && !up.active && up.height && (
-            <div className="text-xs mt-3 rounded-md p-2 border" style={{ borderColor: 'var(--color-border)', color: 'var(--color-text-secondary)' }}>
-              <div className="font-semibold" style={{ color: 'var(--color-text)' }}>{t('thorchain.upgradeAt', { height: up.height.toLocaleString(lang) })}</div>
-              <div>{up.eta && up.eta * 1000 > (data?.received || 0)
-                ? t('thorchain.upgradeIn', {
-                  time: duration(up.eta - data.received / 1000),
-                  when: new Date(up.eta * 1000).toLocaleString(lang, { weekday: 'short', hour: '2-digit', minute: '2-digit' }),
-                })
-                : t('thorchain.upgradeSoon')}</div>
-              {up.approved && <div>{t('thorchain.upgradeVotes', { pct: up.approved_percent.toLocaleString(lang, { maximumFractionDigits: 1 }) })}</div>}
-              <div className="mt-1" style={{ color: 'var(--color-dim)' }}>{t('thorchain.upgradeNote', { name: up.name })}</div>
-            </div>
-          )}
-          {pool && (
-            <p className="text-xs mt-3" style={{ color: 'var(--color-text-secondary)' }}>
-              {t('thorchain.depth', { xmr: pool.xmr_depth.toLocaleString(undefined, { maximumFractionDigits: 1 }), status: pool.status })}
-            </p>
-          )}
-          <p className="text-xs mt-3" style={{ color: 'var(--color-dim)' }}>
+        </div>
+
+        <div className="order-first lg:order-none lg:col-span-3 rounded-md border p-4" style={{ borderColor: 'var(--color-border)', background: 'var(--color-bg-elevated)' }}>
+          <h4 className="text-xs uppercase tracking-wide mb-4" style={{ color: 'var(--color-dim)' }}>{t('thorchain.statusTitle')}</h4>
+          <ol>
+            {steps.map((s, i) => (
+              <Step key={i} i={i + 1} state={state(i)} title={s.title} meta={s.meta} bar={state(i) === 'done' ? null : s.bar}>{s.extra}</Step>
+            ))}
+          </ol>
+          <p className="text-xs mt-4" style={{ color: 'var(--color-dim)' }}>
             {data?.source === 'thornode'
               ? t('thorchain.checked', { ago, count: data.chains_live.length })
               : t('thorchain.unavailable')}
           </p>
         </div>
-
-        <ul className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {WATCH.map(k => (
-            <li key={k} className="rounded-md px-3 py-2 border" style={{ borderColor: 'var(--color-border)' }}>
-              <div className="text-sm font-medium" style={{ color: 'var(--color-text)' }}>{t(`thorchain.w.${k}`)}</div>
-              <div className="text-xs mt-0.5" style={{ color: 'var(--color-dim)' }}>{t(`thorchain.w.${k}Desc`)}</div>
-            </li>
-          ))}
-        </ul>
       </div>
 
-      <p className="text-xs mt-4 leading-relaxed" style={{ color: 'var(--color-dim)' }}>{t('thorchain.privacy')} {t('thorchain.footer')}</p>
+      <p className="text-xs mt-4 leading-relaxed" style={{ color: 'var(--color-dim)' }}>{t('thorchain.footer2')}</p>
     </Panel>
   )
 }

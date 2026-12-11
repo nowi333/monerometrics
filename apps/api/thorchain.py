@@ -52,6 +52,35 @@ def upgrade(proposals: list, version: dict, height: int | None, now: float) -> d
     }
 
 
+QUORUM = 2 / 3  # part des noeuds actifs qu'il faut pour un vote mimir
+
+
+def readiness(nodes: list, votes: list) -> dict:
+    """Ce qui se passe cote noeuds avant l'ouverture : combien observent deja
+    Monero (ils font tourner monerod) et les votes mimir qui parlent de XMR."""
+    active = [n for n in nodes if n.get('status') == 'Active']
+    total = len(active)
+    versions: dict = {}
+    for n in active:
+        versions[n.get('version')] = versions.get(n.get('version'), 0) + 1
+    observing = sum(1 for n in active if any(
+        (c.get('chain') if isinstance(c, dict) else c) == 'XMR' for c in (n.get('observe_chains') or [])))
+    tally: dict = {}
+    for v in votes:
+        key = str(v.get('key', ''))
+        if 'XMR' in key.upper() or 'MONERO' in key.upper():
+            k = (key.upper(), str(v.get('value')))
+            tally[k] = tally.get(k, 0) + 1
+    top = sorted(tally.items(), key=lambda x: -x[1])[:3]
+    return {
+        'active': total,
+        'versions': versions,
+        'xmr_observing': observing,
+        'quorum': int(-(-total * QUORUM // 1)) if total else None,
+        'xmr_votes': [{'key': k, 'value': v, 'nodes': c} for (k, v), c in top],
+    }
+
+
 def summarize(pools: list, inbound: list, mimir: dict) -> dict:
     pool = next((p for p in pools if p.get('asset') == 'XMR.XMR'), None)
     vault = next((v for v in inbound if v.get('chain') == 'XMR'), None)
@@ -80,7 +109,7 @@ async def thorchain_status():
     if _cache['data'] and now - _cache['at'] < TTL:
         return _cache['data']
     try:
-        async with httpx.AsyncClient(timeout=8) as client:
+        async with httpx.AsyncClient(timeout=12) as client:
             pools = (await client.get(f'{THORNODE}/pools')).json()
             inbound = (await client.get(f'{THORNODE}/inbound_addresses')).json()
             mimir = (await client.get(f'{THORNODE}/mimir')).json()
@@ -92,13 +121,20 @@ async def thorchain_status():
                 up = upgrade(proposals if isinstance(proposals, list) else [], version, height, now)
             except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError):
                 up, height = None, None
-        data = {**summarize(pools, inbound, mimir), 'upgrade': up, 'height': height,
+            try:
+                nodes = (await client.get(f'{THORNODE}/nodes')).json()
+                votes = (await client.get(f'{THORNODE}/mimir/nodes_all')).json()
+                votes = votes.get('mimirs', []) if isinstance(votes, dict) else votes
+                ready = readiness(nodes if isinstance(nodes, list) else [], votes or [])
+            except (httpx.HTTPError, ValueError, TypeError, AttributeError):
+                ready = None
+        data = {**summarize(pools, inbound, mimir), 'upgrade': up, 'height': height, 'nodes': ready,
                 'checked_at': int(now), 'source': 'thornode'}
     except (httpx.HTTPError, ValueError):
         if _cache['data']:
             return _cache['data']
         data = {'live': False, 'pool': None, 'inbound_address': False, 'halted': False,
-                'mimir': {}, 'chains_live': [], 'upgrade': None, 'height': None, 'checked_at': int(now), 'source': 'unavailable'}
+                'mimir': {}, 'chains_live': [], 'upgrade': None, 'height': None, 'nodes': None, 'checked_at': int(now), 'source': 'unavailable'}
         return data
     _cache.update(at=now, data=data)
     return data
