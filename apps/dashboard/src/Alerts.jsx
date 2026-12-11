@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { API_BASE } from './api'
+import ShowMore from './ShowMore'
 
 /**
  * Page « Alerts » : dernieres alertes, flux RSS et inscription d'un webhook.
@@ -60,13 +61,18 @@ function ago(iso, t) {
   return t('alerts.agoD', { n: Math.round(s / 86400) })
 }
 
+// Les cinq dernieres, puis dix de plus a chaque clic.
+const FIRST = 5
+const PAGE = 10
+
 function Feed() {
   const { t } = useTranslation()
   const [kind, setKind] = useState('')
   const [state, setState] = useState({ status: 'loading', alerts: [] })
+  const [shown, setShown] = useState(FIRST)
   useEffect(() => {
     let live = true
-    fetch(`${API_BASE}/alerts?limit=30${kind ? `&kind=${kind}` : ''}`)
+    fetch(`${API_BASE}/alerts?limit=200${kind ? `&kind=${kind}` : ''}`)
       .then(r => (r.ok ? r.json() : Promise.reject(r.status)))
       .then(j => live && setState({ status: 'ok', alerts: Array.isArray(j.alerts) ? j.alerts : [] }))
       .catch(() => live && setState({ status: 'error', alerts: [] }))
@@ -79,7 +85,7 @@ function Feed() {
         <h2 className="text-lg font-semibold" style={{ color: 'var(--color-text)' }}>{t('alerts.latest')}</h2>
         <div className="flex flex-wrap gap-1.5">
           {['', ...KINDS].map(k => (
-            <button key={k || 'all'} type="button" onClick={() => { if (k !== kind) { setKind(k); setState(s => ({ ...s, status: 'loading' })) } }}
+            <button key={k || 'all'} type="button" onClick={() => { if (k !== kind) { setKind(k); setShown(FIRST); setState(s => ({ ...s, status: 'loading' })) } }}
               className="text-xs px-2.5 py-1 rounded-full border"
               style={{ borderColor: kind === k ? 'var(--color-accent)' : 'var(--color-border)', color: kind === k ? 'var(--color-accent)' : 'var(--color-text-secondary)' }}>
               {k ? t(`alerts.kind.${k}`) : t('alerts.all')}
@@ -93,7 +99,7 @@ function Feed() {
         <p className="text-sm mt-4 leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>{t('alerts.empty')}</p>
       )}
       <ul className="mt-4 space-y-2">
-        {state.alerts.map(a => (
+        {state.alerts.slice(0, shown).map(a => (
           <li key={a.id} id={`alert-${a.id}`} className="rounded-md border p-3" style={{ borderColor: 'var(--color-border)', background: 'var(--color-bg-elevated)' }}>
             <div className="flex flex-wrap items-center gap-2 text-[11px] uppercase tracking-wide">
               <span className="font-semibold" style={{ color: SEV[a.severity] || 'var(--color-dim)' }}>{t(`alerts.sev.${a.severity}`, a.severity)}</span>
@@ -108,6 +114,7 @@ function Feed() {
           </li>
         ))}
       </ul>
+      {state.status === 'ok' && <div className="mt-3"><ShowMore rest={state.alerts.length - shown} onClick={() => setShown(n => n + PAGE)} /></div>}
     </section>
   )
 }
