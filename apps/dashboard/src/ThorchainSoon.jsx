@@ -86,10 +86,15 @@ export default function ThorchainSoon() {
 
   // Chaque etape est faite si elle-meme ou une suivante l'est : un vault publie
   // prouve que la chaine a ete activee, meme si on a rate le vote.
+  // Ordre reel d'une nouvelle chaine : vote d'activation, puis les noeuds la
+  // signalent (un noeud ne declare une chaine qu'une fois activee), puis le
+  // vault, puis le pool. Une cle mimir XMR (HALTXMRCHAIN...) prouve l'activation.
+  const enabled = (!!q && (vote?.nodes || 0) >= q) || Object.keys(data?.mimir || {}).length > 0
+    || (nodes?.xmr_observing || 0) > 0
   const raw = [
     !!up?.active,
+    enabled,
     !!q && (nodes?.xmr_observing || 0) >= q,
-    !!q && (vote?.nodes || 0) >= q,
     !!data?.inbound_address,
     !!data?.live,
   ]
@@ -112,14 +117,14 @@ export default function ThorchainSoon() {
       ),
     },
     {
-      title: t('thorchain.s.nodes'),
-      meta: total ? t('thorchain.s.nodesMeta', { n: nodes.xmr_observing, total, q }) : null,
-      bar: total ? nodes.xmr_observing / q : null,
-    },
-    {
       title: t('thorchain.s.vote'),
       meta: !total ? null : vote ? t('thorchain.s.voteMeta', { n: vote.nodes, q }) : t('thorchain.s.voteNone', { q, total }),
       bar: total ? (vote?.nodes || 0) / q : null,
+    },
+    {
+      title: t('thorchain.s.nodes'),
+      meta: total ? t('thorchain.s.nodesMeta', { n: nodes.xmr_observing, total, q }) : null,
+      bar: total && enabled ? nodes.xmr_observing / q : null,
     },
     { title: t('thorchain.s.vault'), meta: data?.inbound_address ? t('thorchain.s.vaultMeta') : null },
     { title: t('thorchain.s.pool'), meta: pool ? t('thorchain.s.poolMeta', { xmr: pool.xmr_depth.toLocaleString(lang, { maximumFractionDigits: 1 }) }) : null },
