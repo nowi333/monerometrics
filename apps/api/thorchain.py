@@ -52,6 +52,7 @@ def upgrade(proposals: list, version: dict, height: int | None, now: float) -> d
     }
 
 
+KEYGEN_KEY = 'ENABLEMONOVAULTKEYGEN'
 QUORUM = 2 / 3  # part des noeuds actifs qu'il faut pour un vote mimir
 
 
@@ -68,25 +69,36 @@ def readiness(nodes: list, votes: list) -> dict:
     tally: dict = {}
     for v in votes:
         key = str(v.get('key', ''))
-        if 'XMR' in key.upper() or 'MONERO' in key.upper():
+        if any(w in key.upper() for w in ('XMR', 'MONERO', 'MONOVAULT')):
             k = (key.upper(), str(v.get('value')))
             tally[k] = tally.get(k, 0) + 1
     top = sorted(tally.items(), key=lambda x: -x[1])[:3]
+    # Le vote qui lance la creation du vault XMR (thornode 3.22,
+    # constants.MimirKeyEnableMonovaultKeygen) : une valeur > 0 vaut oui.
+    keygen_yes = sum(c for (k, v), c in tally.items() if k == KEYGEN_KEY and v not in ('0', '-1', 'None'))
     return {
         'active': total,
         'versions': versions,
         'xmr_observing': observing,
         'quorum': int(-(-total * QUORUM // 1)) if total else None,
         'xmr_votes': [{'key': k, 'value': v, 'nodes': c} for (k, v), c in top],
+        'keygen_votes': keygen_yes,
     }
+
+
+def _on(v) -> bool:
+    try:
+        return int(v) > 0
+    except (TypeError, ValueError):
+        return False
 
 
 def summarize(pools: list, inbound: list, mimir: dict) -> dict:
     pool = next((p for p in pools if p.get('asset') == 'XMR.XMR'), None)
     vault = next((v for v in inbound if v.get('chain') == 'XMR'), None)
-    halts = {k: v for k, v in mimir.items() if 'XMR' in k.upper()}
+    halts = {k: v for k, v in mimir.items() if 'XMR' in k.upper() or 'MONOVAULT' in k.upper()}
     halted = bool(vault and vault.get('halted')) or any(
-        k.upper().startswith('HALT') and v not in (0, '0') for k, v in halts.items())
+        k.upper().startswith('HALT') and 'MONOVAULT' not in k.upper() and v not in (0, '0') for k, v in halts.items())
     live = bool(pool and pool.get('status') == 'Available' and vault and not halted)
     return {
         'live': live,
@@ -97,6 +109,7 @@ def summarize(pools: list, inbound: list, mimir: dict) -> dict:
         },
         'inbound_address': bool(vault),
         'halted': halted,
+        'keygen_enabled': _on(mimir.get('ENABLEMONOVAULTKEYGEN')),
         'mimir': halts,
         'chains_live': sorted({v.get('chain') for v in inbound if v.get('chain')}),
     }
@@ -134,7 +147,7 @@ async def thorchain_status():
         if _cache['data']:
             return _cache['data']
         data = {'live': False, 'pool': None, 'inbound_address': False, 'halted': False,
-                'mimir': {}, 'chains_live': [], 'upgrade': None, 'height': None, 'nodes': None, 'checked_at': int(now), 'source': 'unavailable'}
+                'mimir': {}, 'keygen_enabled': False, 'chains_live': [], 'upgrade': None, 'height': None, 'nodes': None, 'checked_at': int(now), 'source': 'unavailable'}
         return data
     _cache.update(at=now, data=data)
     return data

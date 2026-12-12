@@ -42,3 +42,12 @@ def test_readiness():
     assert r['active'] == 3 and r['xmr_observing'] == 1 and r['quorum'] == 2
     assert r['versions'] == {'3.22.0': 2, '3.21.6': 1}
     assert r['xmr_votes'] == [{'key': 'HALTXMRCHAIN', 'value': '0', 'nodes': 2}]
+    assert r['keygen_votes'] == 0
+
+
+def test_keygen_vote():
+    from thorchain import readiness, summarize
+    votes = [{'key': 'EnableMonovaultKeygen', 'value': 1}] * 3 + [{'key': 'EnableMonovaultKeygen', 'value': 0}]
+    assert readiness([], votes)['keygen_votes'] == 3
+    assert summarize([], [], {'ENABLEMONOVAULTKEYGEN': 1})['keygen_enabled'] is True
+    assert summarize([], [], {})['keygen_enabled'] is False

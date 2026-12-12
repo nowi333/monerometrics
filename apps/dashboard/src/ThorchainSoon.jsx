@@ -81,33 +81,28 @@ export default function ThorchainSoon() {
   const ago = data?.age != null ? timeAgo(Math.max(0, data.age)) : null
   const total = nodes?.active || 0
   const q = nodes?.quorum || 0
-  const vote = nodes?.xmr_votes?.[0]
-  const num = n => Number(n).toLocaleString(lang)
 
   // Chaque etape est faite si elle-meme ou une suivante l'est : un vault publie
   // prouve que la chaine a ete activee, meme si on a rate le vote.
-  // Ordre reel d'une nouvelle chaine : vote d'activation, puis les noeuds la
-  // signalent (un noeud ne declare une chaine qu'une fois activee), puis le
-  // vault, puis le pool. Une cle mimir XMR (HALTXMRCHAIN...) prouve l'activation.
-  const enabled = (!!q && (vote?.nodes || 0) >= q) || Object.keys(data?.mimir || {}).length > 0
-    || (nodes?.xmr_observing || 0) > 0
-  const raw = [
-    !!up?.active,
-    enabled,
-    !!q && (nodes?.xmr_observing || 0) >= q,
-    !!data?.inbound_address,
-    !!data?.live,
-  ]
+  // Ordre officiel (annonce 3.22 de THORChain) : les noeuds lancent leur scanner
+  // XMR, puis votent EnableMonovaultKeygen (2/3), puis le vault est cree a un
+  // churn suivant, puis la tresorerie amorce la liquidite. Le scanner d'un noeud
+  // n'est pas visible on-chain : seul le vote le confirme.
+  const kv = nodes?.keygen_votes || 0
+  const voted = !!data?.keygen_enabled || (!!q && kv >= q)
+  const raw = [!!up?.active, voted, voted, !!data?.inbound_address, !!data?.live]
   const done = raw.map((_, i) => raw.slice(i).some(Boolean))
   const cur = done.indexOf(false)
-  const state = i => (done[i] ? 'done' : i === cur ? 'now' : 'next')
+  // Le scanner et le vote avancent ensemble : les deux sont en cours.
+  const state = i => (done[i] ? 'done' : i === cur || (cur === 1 && i === 2) ? 'now' : 'next')
+  const fmt = n => Number(n).toLocaleString(lang)
 
   const steps = [
     {
       title: t('thorchain.s.upgrade', { name: up?.active ? up.current : up?.name || '3.22.0' }),
       meta: up?.active
         ? t('thorchain.s.upgradeDone', { n: nodes?.versions?.[up.current] ?? '?', total: total || '?', name: up.current })
-        : up?.approved ? t('thorchain.s.upgradeVote', { pct: num(up.approved_percent) }) : null,
+        : up?.approved ? t('thorchain.s.upgradeVote', { pct: fmt(up.approved_percent) }) : null,
       extra: up && !up.active && up.height && (
         <div className="text-xs mt-1" style={{ color: 'var(--color-text-secondary)' }}>
           {t('thorchain.upgradeAt', { height: up.height.toLocaleString(lang) })} · {up.eta && up.eta * 1000 > (data?.received || 0)
@@ -116,17 +111,16 @@ export default function ThorchainSoon() {
         </div>
       ),
     },
+    { title: t('thorchain.s.scanner'), meta: t('thorchain.s.scannerMeta') },
     {
-      title: t('thorchain.s.vote'),
-      meta: !total ? null : vote ? t('thorchain.s.voteMeta', { n: vote.nodes, q }) : t('thorchain.s.voteNone', { q, total }),
-      bar: total ? (vote?.nodes || 0) / q : null,
+      title: t('thorchain.s.keygen'),
+      meta: total ? t('thorchain.s.keygenMeta', { n: kv, q, total }) : null,
+      bar: total ? kv / q : null,
     },
     {
-      title: t('thorchain.s.nodes'),
-      meta: total ? t('thorchain.s.nodesMeta', { n: nodes.xmr_observing, total, q }) : null,
-      bar: total && enabled ? nodes.xmr_observing / q : null,
+      title: t('thorchain.s.vault'),
+      meta: data?.inbound_address ? t('thorchain.s.vaultMeta', { n: nodes?.xmr_observing || 0, total }) : t('thorchain.s.vaultWait'),
     },
-    { title: t('thorchain.s.vault'), meta: data?.inbound_address ? t('thorchain.s.vaultMeta') : null },
     { title: t('thorchain.s.pool'), meta: pool ? t('thorchain.s.poolMeta', { xmr: pool.xmr_depth.toLocaleString(lang, { maximumFractionDigits: 1 }) }) : null },
   ]
 
