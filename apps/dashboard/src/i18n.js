@@ -158,7 +158,7 @@ i18n
           'thorchain.footer2': "Only THORChain's public data is measured; the Monero side stays private. Funded by the Kuno campaign.",
           'thorchain.unseen': "not measurable",
           'thorchain.s.scanner': "Nodes start their XMR scanners",
-          'thorchain.s.scannerMeta': "Not visible per node on-chain: the vote below confirms it",
+          'thorchain.s.scannerMeta': "Per THORChain, the first step after 3.22. Not visible per node on-chain",
           'thorchain.s.keygen': "Vote: enable XMR vault keygen",
           'thorchain.s.keygenMeta': "{{n}}/{{q}} nodes voted yes · 2/3 of {{total}} active nodes needed",
           'thorchain.s.vault': "XMR vault created at a later churn",

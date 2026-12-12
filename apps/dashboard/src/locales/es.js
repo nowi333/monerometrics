@@ -133,7 +133,7 @@ export default {
           'thorchain.footer2': "Solo se miden los datos públicos de THORChain; el lado Monero sigue privado. Financiado por la campaña Kuno.",
           'thorchain.unseen': "no medible",
           'thorchain.s.scanner': "Los nodos inician su escáner XMR",
-          'thorchain.s.scannerMeta': "No visible nodo por nodo en la cadena: el voto de abajo lo confirma",
+          'thorchain.s.scannerMeta': "Primer paso tras la 3.22 según THORChain. No visible nodo por nodo en la cadena",
           'thorchain.s.keygen': "Voto: activar la creación del vault XMR",
           'thorchain.s.keygenMeta': "{{n}}/{{q}} nodos votaron sí · se necesitan 2/3 de {{total}} nodos activos",
           'thorchain.s.vault': "Vault XMR creado en un churn posterior",
