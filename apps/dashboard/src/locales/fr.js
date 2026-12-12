@@ -131,6 +131,7 @@ export default {
           'thorchain.next': "à venir",
           'thorchain.watchLead': "Une fois en ligne, suivi ici :",
           'thorchain.footer2': "Seules les données publiques de THORChain sont mesurées ; le côté Monero reste privé. Financé par la campagne Kuno.",
+          'thorchain.unseen': "non mesurable",
           'thorchain.s.scanner': "Les nœuds lancent leur scanner XMR",
           'thorchain.s.scannerMeta': "Invisible nœud par nœud sur la chaîne : le vote ci-dessous le confirme",
           'thorchain.s.keygen': "Vote : activer la création du vault XMR",

@@ -156,6 +156,7 @@ i18n
           'thorchain.next': "to come",
           'thorchain.watchLead': "Once live, tracked here:",
           'thorchain.footer2': "Only THORChain's public data is measured; the Monero side stays private. Funded by the Kuno campaign.",
+          'thorchain.unseen': "not measurable",
           'thorchain.s.scanner': "Nodes start their XMR scanners",
           'thorchain.s.scannerMeta': "Not visible per node on-chain: the vote below confirms it",
           'thorchain.s.keygen': "Vote: enable XMR vault keygen",

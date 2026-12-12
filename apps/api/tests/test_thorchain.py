@@ -49,5 +49,7 @@ def test_keygen_vote():
     from thorchain import readiness, summarize
     votes = [{'key': 'EnableMonovaultKeygen', 'value': 1}] * 3 + [{'key': 'EnableMonovaultKeygen', 'value': 0}]
     assert readiness([], votes)['keygen_votes'] == 3
+    split = [{'key': 'EnableMonovaultKeygen', 'value': 1}] * 2 + [{'key': 'EnableMonovaultKeygen', 'value': 2}]
+    assert readiness([], split)['keygen_votes'] == 2
     assert summarize([], [], {'ENABLEMONOVAULTKEYGEN': 1})['keygen_enabled'] is True
     assert summarize([], [], {})['keygen_enabled'] is False

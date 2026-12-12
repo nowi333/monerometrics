@@ -75,7 +75,9 @@ def readiness(nodes: list, votes: list) -> dict:
     top = sorted(tally.items(), key=lambda x: -x[1])[:3]
     # Le vote qui lance la creation du vault XMR (thornode 3.22,
     # constants.MimirKeyEnableMonovaultKeygen) : une valeur > 0 vaut oui.
-    keygen_yes = sum(c for (k, v), c in tally.items() if k == KEYGEN_KEY and v not in ('0', '-1', 'None'))
+    # Comme thornode (NodeMimirs.HasSuperMajority), seuls les noeuds qui votent
+    # la meme valeur s'additionnent : on garde la valeur positive la plus votee.
+    keygen_yes = max([c for (k, v), c in tally.items() if k == KEYGEN_KEY and _on(v)], default=0)
     return {
         'active': total,
         'versions': versions,

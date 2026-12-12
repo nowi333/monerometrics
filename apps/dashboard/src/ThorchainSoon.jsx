@@ -43,7 +43,7 @@ const ST = {
 }
 
 // Une etape de la feuille de route : pastille, titre, mesure et barre si on en a une.
-function Step({ i, state, title, meta, bar, children }) {
+function Step({ i, state, title, meta, bar, unseen, children }) {
   const { t } = useTranslation()
   const s = ST[state]
   return (
@@ -55,7 +55,7 @@ function Step({ i, state, title, meta, bar, children }) {
       </span>
       <div className="flex flex-wrap items-baseline gap-x-2">
         <span className="text-sm font-medium" style={{ color: state === 'next' ? 'var(--color-text-secondary)' : 'var(--color-text)' }}>{title}</span>
-        <span className="text-[10px] uppercase tracking-wide" style={{ color: s.c }}>{t(`thorchain.${state}`)}</span>
+        <span className="text-[10px] uppercase tracking-wide" style={{ color: s.c }}>{t(unseen ? 'thorchain.unseen' : `thorchain.${state}`)}</span>
       </div>
       {meta && <div className="text-xs mt-0.5" style={{ color: 'var(--color-dim)' }}>{meta}</div>}
       {bar != null && (
@@ -111,7 +111,7 @@ export default function ThorchainSoon() {
         </div>
       ),
     },
-    { title: t('thorchain.s.scanner'), meta: t('thorchain.s.scannerMeta') },
+    { title: t('thorchain.s.scanner'), meta: t('thorchain.s.scannerMeta'), unseen: true },
     {
       title: t('thorchain.s.keygen'),
       meta: total ? t('thorchain.s.keygenMeta', { n: kv, q, total }) : null,
@@ -165,7 +165,7 @@ export default function ThorchainSoon() {
           <h4 className="text-xs uppercase tracking-wide mb-4" style={{ color: 'var(--color-dim)' }}>{t('thorchain.statusTitle')}</h4>
           <ol>
             {steps.map((s, i) => (
-              <Step key={i} i={i + 1} state={state(i)} title={s.title} meta={s.meta} bar={state(i) === 'done' ? null : s.bar}>{s.extra}</Step>
+              <Step key={i} i={i + 1} state={state(i)} unseen={s.unseen && state(i) !== 'done'} title={s.title} meta={s.meta} bar={state(i) === 'done' ? null : s.bar}>{s.extra}</Step>
             ))}
           </ol>
           <p className="text-xs mt-4" style={{ color: 'var(--color-dim)' }}>

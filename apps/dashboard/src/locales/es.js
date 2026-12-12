@@ -131,6 +131,7 @@ export default {
           'thorchain.next': "pendiente",
           'thorchain.watchLead': "Una vez activo, seguimiento aquí:",
           'thorchain.footer2': "Solo se miden los datos públicos de THORChain; el lado Monero sigue privado. Financiado por la campaña Kuno.",
+          'thorchain.unseen': "no medible",
           'thorchain.s.scanner': "Los nodos inician su escáner XMR",
           'thorchain.s.scannerMeta': "No visible nodo por nodo en la cadena: el voto de abajo lo confirma",
           'thorchain.s.keygen': "Voto: activar la creación del vault XMR",
