@@ -15,6 +15,7 @@ export const POOL_COLORS = {
   'xmrpool.eu': '#06b6d4',
   'ownblock.xyz': '#a8a29e',
   'monerohash.com': '#7dd3fc',
+  'pool.mach.engineering': '#0ea5e9',
   'unknown': '#6b7280',
 }
 
