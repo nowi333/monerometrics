@@ -18,5 +18,9 @@
   "supportxmr.com": {
     "address": "467Z6kX12fcVDh3SxW32jF9f144Mh5pKE8ccedhTFSSXDHxWR7HxBnxaVzMbPwwv5fNF5LzWNmoSRVVdij4qukNFPyWbxbR",
     "viewkey": "a07967443dd18cdf991cafd8d6dfb0d5f35cd7da7d31d577f778ed3b2b2e9d08"
+  },
+  "pool.mach.engineering": {
+    "address": "45Gi7nxtyE78Kj6LxA18AVH5MhCiVqhKUg2QvB3gk6AbMGxAt5JfLgY59G1kAkDmZT961ajXQjZcDMZLbVzjBmHk8zQbtRS",
+    "viewkey": "922df2b0957235eada9ef0e241dfe2827e3ffd9d45e8ffe9827cb9456ff2cc0d"
   }
 }
