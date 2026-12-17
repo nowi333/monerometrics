@@ -123,7 +123,7 @@ export default {
           'thorchain.lead2': "Intercambios XMR nativos contra BTC, ETH y stablecoins reales: sin token envuelto ni custodio. El progreso se lee en directo de los nodos de THORChain.",
           'thorchain.stepOf': "Paso {{n}} de {{total}}",
           'thorchain.s.upgrade': "Actualización de red {{name}}",
-          'thorchain.s.upgradeDone': "Activa · {{n}}/{{total}} nodos en {{name}}",
+          'thorchain.s.upgradeDone': "Activa · {{n}}/{{total}} nodos en {{name}} o superior",
           'thorchain.s.upgradeVote': "Aprobada por el {{pct}} % de los nodos",
           'thorchain.s.poolMeta': "{{xmr}} XMR en el pool",
           'thorchain.done': "hecho",

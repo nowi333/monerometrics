@@ -68,6 +68,10 @@ function Step({ i, state, title, meta, bar, unseen, children }) {
   )
 }
 
+const vnum = v => String(v || '').split('.').map(Number)
+const vge = (a, b) => { const x = vnum(a), y = vnum(b); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0) } return true }
+const atLeast = (versions, cur) => versions ? Object.entries(versions).reduce((a, [v, c]) => a + (vge(v, cur) ? c : 0), 0) : null
+
 export default function ThorchainSoon() {
   const { t, i18n } = useTranslation()
   const { data } = usePolledData(
@@ -101,7 +105,7 @@ export default function ThorchainSoon() {
     {
       title: t('thorchain.s.upgrade', { name: up?.active ? up.current : up?.name || '3.22.0' }),
       meta: up?.active
-        ? t('thorchain.s.upgradeDone', { n: nodes?.versions?.[up.current] ?? '?', total: total || '?', name: up.current })
+        ? t('thorchain.s.upgradeDone', { n: atLeast(nodes?.versions, up.current) ?? '?', total: total || '?', name: up.current })
         : up?.approved ? t('thorchain.s.upgradeVote', { pct: fmt(up.approved_percent) }) : null,
       extra: up && !up.active && up.height && (
         <div className="text-xs mt-1" style={{ color: 'var(--color-text-secondary)' }}>

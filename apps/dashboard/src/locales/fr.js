@@ -123,7 +123,7 @@ export default {
           'thorchain.lead2': "Des swaps XMR natifs contre du vrai BTC, de l'ETH ou des stablecoins : sans jeton wrappé ni dépositaire. La progression ci-dessous est lue en direct sur les nœuds THORChain.",
           'thorchain.stepOf': "Étape {{n}} sur {{total}}",
           'thorchain.s.upgrade': "Mise à jour réseau {{name}}",
-          'thorchain.s.upgradeDone': "Active · {{n}}/{{total}} nœuds en {{name}}",
+          'thorchain.s.upgradeDone': "Active · {{n}}/{{total}} nœuds en {{name}} ou plus",
           'thorchain.s.upgradeVote': "Approuvée par {{pct}} % des nœuds",
           'thorchain.s.poolMeta': "{{xmr}} XMR dans le pool",
           'thorchain.done': "fait",

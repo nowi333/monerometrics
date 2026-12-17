@@ -148,7 +148,7 @@ i18n
           'thorchain.lead2': "Native XMR swaps against real BTC, ETH and stablecoins: no wrapped token, no custodian. Progress below is read live from THORChain nodes.",
           'thorchain.stepOf': "Step {{n}} of {{total}}",
           'thorchain.s.upgrade': "Network upgrade {{name}}",
-          'thorchain.s.upgradeDone': "Active · {{n}}/{{total}} nodes on {{name}}",
+          'thorchain.s.upgradeDone': "Active · {{n}}/{{total}} nodes on {{name}} or later",
           'thorchain.s.upgradeVote': "Approved by {{pct}}% of nodes",
           'thorchain.s.poolMeta': "{{xmr}} XMR in the pool",
           'thorchain.done': "done",
