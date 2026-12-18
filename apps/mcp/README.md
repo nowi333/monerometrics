@@ -1,5 +1,7 @@
 # monerometrics MCP server
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-nowi333-monerometrics-02a51e2d/badge.svg)](https://www.tensorblock.co/mcp/servers/github-nowi333-monerometrics-02a51e2d)
+
 A [Model Context Protocol](https://modelcontextprotocol.io) server that lets AI
 assistants and agents query the Monero network through monerometrics, live. It is a
 thin, read-only wrapper over the public REST API (`api.monerometrics.net`): no state,
