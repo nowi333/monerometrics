@@ -120,7 +120,7 @@ export default {
           'thorchain.w.largeDesc': "Les plus gros échanges, et ceux découpés en streaming swaps.",
           'thorchain.w.health': "Pauses et santé des vaults",
           'thorchain.w.healthDesc': "Pauses de la chaîne, arrêts des échanges et vaults XMR qui détiennent les fonds.",
-          'thorchain.lead2': "Des swaps XMR natifs contre du vrai BTC, de l'ETH ou des stablecoins : sans jeton wrappé ni dépositaire. La progression ci-dessous est lue en direct sur les nœuds THORChain.",
+          'thorchain.lead2': "Des swaps XMR natifs contre du vrai BTC, de l'ETH ou des stablecoins : sans jeton wrappé ni dépositaire. L'état de l'intégration est lu en direct sur les nœuds THORChain.",
           'thorchain.stepOf': "Étape {{n}} sur {{total}}",
           'thorchain.s.upgrade': "Mise à jour réseau {{name}}",
           'thorchain.s.upgradeDone': "Active · {{n}}/{{total}} nœuds en {{name}} ou plus",

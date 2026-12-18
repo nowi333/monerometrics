@@ -145,7 +145,7 @@ i18n
           'thorchain.w.largeDesc': "The biggest trades, and those split into streaming swaps.",
           'thorchain.w.health': "Halts and vault health",
           'thorchain.w.healthDesc': "Chain pauses, trading halts and the XMR vaults that hold the funds.",
-          'thorchain.lead2': "Native XMR swaps against real BTC, ETH and stablecoins: no wrapped token, no custodian. Progress below is read live from THORChain nodes.",
+          'thorchain.lead2': "Native XMR swaps against real BTC, ETH and stablecoins: no wrapped token, no custodian. The integration status is read live from THORChain nodes.",
           'thorchain.stepOf': "Step {{n}} of {{total}}",
           'thorchain.s.upgrade': "Network upgrade {{name}}",
           'thorchain.s.upgradeDone': "Active · {{n}}/{{total}} nodes on {{name}} or later",
