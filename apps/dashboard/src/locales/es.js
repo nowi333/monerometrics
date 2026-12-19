@@ -377,7 +377,7 @@ export default {
           'kpi.havenoBook': 'Haveno',
           'section.consensus': 'Consenso y reorganizaciones',
           'section.crypto': "Criptografía",
-          'research.title': "¿Resiste la criptografía de Monero?",
+          'research.title': "Vigilancia criptográfica",
           'research.subtitle': "Las investigaciones sobre la criptografía de Monero, y lo que cambian.",
           'research.subtitleChecked': "Las investigaciones sobre la criptografía de Monero, y lo que cambian. Revisado {{ago}}.",
           'research.info': "Cada 10 minutos revisamos IACR ePrint, arXiv, HAL, el Monero Research Lab y los blogs de laboratorios (Google, DeepMind, OpenAI, Quantinuum, Cloudflare, Trail of Bits) e investigadores en complejidad. Los artículos sobre logaritmo discreto, curvas elípticas, factorización o esquemas poscuánticos los lee uno a uno Claude (API de Anthropic) y se califican según su efecto en Monero, de ninguno a crítico. Una calificación alta o crítica la revisa una persona antes de mostrarse.",
