@@ -6,6 +6,10 @@
 }
 
 :root {
+  /* Annonce le theme au navigateur : sans cela, Safari dessine les controles
+     natifs (fleche des listes, barres de defilement) en clair, donc noirs
+     sur fond sombre. */
+  color-scheme: dark;
   /* L'ecart entre le fond et les cartes etait de six unites, sans ombre : la
      page se lisait comme un aplat uniforme. Fond assombri, cartes eclaircies,
      et une ombre discrete pour poser les cartes sur la surface. */
@@ -45,6 +49,7 @@
 }
 
 :root[data-theme="light"] {
+  color-scheme: light;
   --color-accent: #c94a00;
   --color-bg: #eef1f5;
   --color-bg-elevated: #f6f8fa;
