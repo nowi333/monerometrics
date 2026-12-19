@@ -374,7 +374,7 @@ export default {
           'kpi.havenoBook': 'Haveno',
           'section.consensus': 'Consensus et réorganisations',
           'section.crypto': "Cryptographie",
-          'research.title': "La cryptographie de Monero tient-elle ?",
+          'research.title': "La cryptographie de Monero tient\u2011elle\u00a0?",
           'research.subtitle': "Les nouvelles recherches sur les maths des clés Monero, lues pour ce qu'elles changent.",
           'research.subtitleChecked': "Les nouvelles recherches sur les maths des clés Monero, lues pour ce qu'elles changent, relevées toutes les {{min}} min, {{ago}}.",
           'research.info': "Toutes les 10 minutes, nous relevons IACR ePrint, arXiv, HAL, le Monero Research Lab et les blogs des labos (Google, DeepMind, OpenAI, Quantinuum, Cloudflare, Trail of Bits) et de chercheurs en complexité. Les articles sur le logarithme discret, les courbes elliptiques, la factorisation ou le post-quantique sont lus un par un par Claude (API Anthropic) et notés selon leur effet sur Monero, d'aucun à critique. Une note élevée ou critique est vérifiée par un humain avant d'apparaître.",

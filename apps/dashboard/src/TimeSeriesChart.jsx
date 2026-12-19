@@ -194,8 +194,9 @@ export default function TimeSeriesChart({
   const header = (
     <div className="flex justify-between items-start mb-3 flex-wrap gap-2">
       <div className="min-w-0">
-        <h3 className="text-base font-medium flex items-center gap-2" style={{ color: 'var(--color-text)' }}>
-          {title}{infoText ? <InfoTooltip text={infoText} /> : null}
+        <h3 className="text-base font-medium leading-snug" style={{ color: 'var(--color-text)' }}>
+          {title}
+          {infoText ? <span className="whitespace-nowrap">{'\u00a0'}<InfoTooltip text={infoText} /></span> : null}
         </h3>
         {subtitle && <p className="text-xs mt-1" style={{ color: 'var(--color-dim)' }}>{subtitle}</p>}
         {status === 'ok' && current != null && (

@@ -19,17 +19,22 @@ export default function Panel({
       className={`rounded-lg border p-4 sm:p-6 ${className}`}
       style={{ background: 'var(--color-card)', borderColor: 'var(--color-border)' }}
     >
-      <div className="flex justify-between items-start gap-3 mb-4">
-        <div className="min-w-0">
-          <h3 className="text-base font-medium flex flex-wrap items-center gap-x-2 gap-y-0.5" style={{ color: 'var(--color-text)' }}>
-            {title}{info ? <InfoTooltip text={info} /> : null}
-            {sponsor && <SponsorCredit panel={sponsor} />}
+      {/* Sur telephone : le « ? » reste colle au dernier mot, le sponsor passe a
+          la ligne, et le sous-titre prend toute la largeur sous le controle. */}
+      <div className="mb-4">
+        {/* Le controle passe sous le titre quand il lui laisserait moins de 10rem. */}
+        <div className="flex flex-wrap justify-between items-start gap-x-3 gap-y-2">
+          <h3 className="min-w-0 flex-1 basis-[10rem] text-base font-medium leading-snug" style={{ color: 'var(--color-text)' }}>
+            {title}
+            {info ? <span className="whitespace-nowrap">{'\u00a0'}<InfoTooltip text={info} /></span> : null}
+            {sponsor && <span className="hidden sm:inline sm:ml-2"><SponsorCredit panel={sponsor} /></span>}
           </h3>
-          {subtitle && (
-            <p className="text-xs mt-1" style={{ color: 'var(--color-dim)' }}>{subtitle}</p>
-          )}
+          {control && <div className="flex items-center gap-3 shrink-0">{control}</div>}
         </div>
-        <div className="flex items-center gap-3 shrink-0">{control}</div>
+        {sponsor && <p className="sm:hidden mt-0.5"><SponsorCredit panel={sponsor} /></p>}
+        {subtitle && (
+          <p className="text-xs mt-1" style={{ color: 'var(--color-dim)' }}>{subtitle}</p>
+        )}
       </div>
       {showState
         ? <PanelState status={status} height={stateHeight} variant={stateVariant} emptyText={emptyText} />

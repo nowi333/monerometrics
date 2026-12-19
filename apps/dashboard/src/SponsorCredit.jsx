@@ -10,7 +10,7 @@ export default function SponsorCredit({ panel }) {
   return (
     <span className="text-xs font-normal" style={{ color: 'var(--color-dim)' }}>
       — {t('sponsor.by')}{' '}
-      <a href={s.url} target="_blank" rel="noopener noreferrer sponsored" className="hover:underline" style={{ color: 'var(--color-text-secondary)' }}>{s.label}</a>
+      <a href={s.url} target="_blank" rel="noopener noreferrer sponsored" className="hover:underline whitespace-nowrap" style={{ color: 'var(--color-text-secondary)' }}>{s.label}</a>
     </span>
   )
 }
