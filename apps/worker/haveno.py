@@ -148,7 +148,11 @@ def sync_liquidity(dsn: str, client: httpx.Client, interval: str = 'hourly') -> 
 def fetch_depth(client: httpx.Client, currency: str):
     """Carnet XMR/<currency> de haveno.markets, ou de notre noeud si le site tombe."""
     try:
-        return _get(client, f'depth/XMR_{currency}', level=2)
+        book = _get(client, f'depth/XMR_{currency}', level=2)
+        # haveno.markets renvoie parfois un carnet vide au lieu d'une erreur.
+        if book.get('asks') or book.get('bids'):
+            return book
+        log.warning(f'haveno depth {currency}: empty book from haveno.markets')
     except Exception as e:
         log.warning(f'haveno depth {currency} failed: {e}')
     if not haveno_node.enabled():
