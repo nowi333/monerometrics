@@ -431,7 +431,7 @@ i18n
           'fees.tier.normal': 'Normal',
           'fees.tier.fast': 'Fast',
           'fees.tier.fastest': 'Fastest',
-          'fees.note': 'Monero fees are per-byte, priced here for a reference ~1500-byte transaction (about 2 inputs, 2 outputs); your fee scales with size. The four tiers are the node\u2019s own priority levels. Because Monero blocks are rarely full, even the slow tier usually confirms within a block or two, so priority mainly matters when the mempool is congested.',
+          'fees.note': 'Priced for a typical ~1500-byte transaction (2 inputs, 2 outputs); your fee scales with size. Blocks are rarely full, so even the slow tier usually confirms within a block or two.',
           'info.fees': 'Live fee tiers straight from our Monero node (get_fee_estimate), converted to USD at the current spot price. Monero charges per byte of transaction weight, not per transaction, so the figures assume a typical ~1500-byte payment.',
           'info.feesHistory': 'Monero prices transactions with a dynamic fee algorithm, so the base fee is variable by design. In practice it has been pinned for years because both its inputs are: the block reward sits at the tail emission of about 0.6 XMR, and the formula falls back to the 300 kB penalty-free floor whenever the median block weight is below it. Measured on our own index over 24 months, that median ran from 48 to 77 kB, four to six times under the floor. A flat line here is the correct reading, not a broken chart. Its value is as a change detector: the day it moves, the network is under sustained load. Shown in nanonero for the reference transaction size.',
           'section.market': 'Peer-to-peer market',
