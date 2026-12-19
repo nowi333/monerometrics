@@ -91,7 +91,11 @@ export default function OrderBookDepth() {
           {t('haveno.book.lead')}
           {/* L'age courant est du bruit : le carnet se relit chaque minute. On
               ne parle que du cas ou le flux amont est coupe. */}
-          {data?.stale && data.age_seconds != null && (
+          {data?.halt_notice ? (
+            <span className="block mt-2" style={{ color: 'var(--color-danger)' }}>
+              {t('haveno.book.halted')} <span className="italic">“{data.halt_notice}”</span>
+            </span>
+          ) : data?.stale && data.age_seconds != null && (
             <span className="ml-2" style={{ color: 'var(--color-danger)' }}>
               · {t('haveno.book.stale', { age: age(data.age_seconds) })}
             </span>

@@ -1355,6 +1355,19 @@ async def _book_from_worker():
     return None
 
 
+async def _haveno_alert():
+    """Alerte reseau Haveno relevee par le worker dans les 30 dernieres minutes."""
+    try:
+        async with get_pool().acquire() as conn:
+            return await conn.fetchval("""
+                SELECT haveno_alert FROM price_snapshots
+                WHERE observed_at > NOW() - INTERVAL '30 minutes'
+                ORDER BY observed_at DESC LIMIT 1""")
+    except Exception as e:
+        log.warning(f'haveno alert from worker failed: {e}')
+    return None
+
+
 @app.get('/haveno/book', response_model=OrderBookResponse)
 async def haveno_book():
     """The live Haveno order book for XMR/USD, both sides, priced against spot."""
@@ -1382,9 +1395,10 @@ async def haveno_book():
         if not rows_by_side['asks'] and not rows_by_side['bids']:
             # Une coupure passagere en amont ne doit pas vider le panneau : on ressert
             # le dernier carnet connu plutot qu'un carnet vide.
+            halt = await _haveno_alert()
             if _last_book is not None:
-                return _with_age(_last_book, stale=True)
-            return OrderBookResponse(pair='XMR_USD', official_usd=round(official, 2) if official else None)
+                return _with_age(_last_book, stale=True).model_copy(update={'halt_notice': halt})
+            return OrderBookResponse(halt_notice=halt, pair='XMR_USD', official_usd=round(official, 2) if official else None)
     if not rows_by_side['asks'] and not rows_by_side['bids'] and _last_book is not None:
         return _with_age(_last_book, stale=True)
 

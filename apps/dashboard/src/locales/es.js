@@ -193,6 +193,7 @@ export default {
           'haveno.book.title': 'Profundidad del libro · XMR/USD',
           'haveno.book.lead': 'Ofertas en vivo, volumen acumulado, frente al spot',
           'haveno.book.stale': 'flujo de origen caído, último libro de hace {{age}}',
+          'haveno.book.halted': 'El trading en Haveno (Reto) está suspendido. Alerta de la red:',
           'haveno.book.empty': 'Libro no disponible',
           'haveno.book.bids': 'Compras · tú vendes XMR',
           'haveno.book.asks': 'Ventas · tú compras XMR',

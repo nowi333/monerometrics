@@ -522,12 +522,15 @@ class OrderBookResponse(BaseModel):
     leaving moves the floor by several points, so a snapshot a few minutes old can
     be badly wrong while looking exactly as clean as a fresh one. When the upstream
     feed fails we serve the last book we know rather than an empty panel, and
-    `stale` is set so that is visible instead of silent.
+    `stale` is set so that is visible instead of silent. `halt_notice` carries the
+    signed alert broadcast on the Haveno network when the book is empty because
+    trading was halted by the developers, rather than because our feed failed.
     """
     pair: str
     observed_at: Optional[int] = None
     age_seconds: Optional[int] = None
     stale: bool = False
+    halt_notice: Optional[str] = None
     official_usd: Optional[float] = None
     asks: List[BookLevel] = []
     bids: List[BookLevel] = []

@@ -50,3 +50,18 @@ def depth(currency: str, timeout: float = 20) -> dict:
     out['asks'].sort(key=lambda x: x['price'])
     out['bids'].sort(key=lambda x: -x['price'])
     return out
+
+
+def alert(timeout: float = 10):
+    """Derniere alerte signee diffusee sur le reseau Haveno (ex. suspension du
+    trading), ou None. Les annonces de mise a jour ne comptent pas."""
+    import grpc_pb2
+    import grpc_pb2_grpc
+
+    with grpc.insecure_channel(ADDR) as ch:
+        reply = grpc_pb2_grpc.NotificationsStub(ch).GetAlert(
+            grpc_pb2.GetAlertRequest(), metadata=(('password', PASSWORD),), timeout=timeout)
+    a = reply.alert
+    if not a.message or a.is_update_info or a.is_pre_release_info:
+        return None
+    return a.message.strip()

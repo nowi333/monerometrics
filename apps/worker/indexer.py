@@ -9,6 +9,7 @@ from urllib.parse import quote
 from datetime import datetime, timezone
 import httpx
 import haveno
+import haveno_node
 import psycopg
 from prometheus_client import start_http_server, Counter, Gauge
 import pools
@@ -604,7 +605,7 @@ def ensure_price_table() -> None:
         for col, typ in [('haveno_ask_avg', 'NUMERIC(12,2)'), ('haveno_bid_avg', 'NUMERIC(12,2)'),
                          ('haveno_ask_amount', 'NUMERIC(16,4)'), ('haveno_bid_amount', 'NUMERIC(16,4)'),
                          ('haveno_ask_offers', 'INTEGER'), ('haveno_bid_offers', 'INTEGER'),
-                         ('haveno_book', 'JSONB')]:
+                         ('haveno_book', 'JSONB'), ('haveno_alert', 'TEXT')]:
             cur.execute(f'ALTER TABLE price_snapshots ADD COLUMN IF NOT EXISTS {col} {typ}')
 
 def _fetch_official(http_client: httpx.Client):
@@ -679,16 +680,22 @@ def maybe_record_price(http_client: httpx.Client) -> None:
         bid = d['best_bid']
     if official is None and last is None and not d:
         return
+    halt = None
+    if haveno_node.enabled():
+        try:
+            halt = haveno_node.alert()
+        except Exception as e:
+            log.warning(f'haveno alert failed: {e}')
     with psycopg.connect(DATABASE_URL, autocommit=True) as conn, conn.cursor() as cur:
         cur.execute("""
             INSERT INTO price_snapshots
                 (official_usd, official_source, haveno_last, haveno_bid, haveno_ask, haveno_vol_24h,
                  haveno_ask_avg, haveno_bid_avg, haveno_ask_amount, haveno_bid_amount,
-                 haveno_ask_offers, haveno_bid_offers, haveno_book)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                 haveno_ask_offers, haveno_bid_offers, haveno_book, haveno_alert)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         """, (official, source, last, bid, ask, vol,
               d.get('ask_avg'), d.get('bid_avg'), d.get('ask_amount'), d.get('bid_amount'),
-              d.get('ask_offers'), d.get('bid_offers'), d.get('book')))
+              d.get('ask_offers'), d.get('bid_offers'), d.get('book'), halt))
         cur.execute('DELETE FROM price_snapshots WHERE observed_at < NOW() - make_interval(days => %s)',
                     (PRICE_RETENTION_DAYS,))
     _price_last_record = time.time()
