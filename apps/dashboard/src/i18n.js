@@ -403,8 +403,8 @@ i18n
           'section.consensus': 'Consensus and reorganizations',
           'section.crypto': "Cryptography",
           'research.title': "Is Monero's cryptography still holding?",
-          'research.subtitle': "New research on the math behind Monero's keys, read for what it changes.",
-          'research.subtitleChecked': "New research on the math behind Monero's keys, read for what it changes, checked every {{min}} min, {{ago}}.",
+          'research.subtitle': "Research on Monero's cryptography, and what it changes.",
+          'research.subtitleChecked': "Research on Monero's cryptography, and what it changes. Checked {{ago}}.",
           'research.info': "Every 10 minutes we check IACR ePrint, arXiv, HAL, the Monero Research Lab and the blogs of research labs (Google, DeepMind, OpenAI, Quantinuum, Cloudflare, Trail of Bits) and complexity researchers. Papers on discrete logarithms, elliptic curves, factoring or post-quantum schemes are read one by one by Claude (Anthropic API) and rated for their effect on Monero, from none to critical. A high or critical rating is checked by a human before it shows.",
           'research.broken': "A published paper claims a practical break: see below",
           'research.papers': "Papers tracked",
@@ -492,7 +492,7 @@ i18n
           'reorgs.depthValue': 'depth {{n}}',
           'reorgs.all': 'all',
           'reorgs.since': 'Watching since {{d}}',
-          'reorgs.routine': 'Depth 1 is the network breathing: two blocks found at almost the same moment, one of them dropped. A deeper reorg means the chain rewrote something that already held.',
+          'reorgs.routine': "Depth 1: two near-simultaneous blocks, one is dropped. That's normal. Deeper means the chain rewrote an accepted block.",
 
 
           'orphans.title': 'Orphan blocks',

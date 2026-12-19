@@ -378,8 +378,8 @@ export default {
           'section.consensus': 'Consensus et réorganisations',
           'section.crypto': "Cryptographie",
           'research.title': "La cryptographie de Monero tient\u2011elle\u00a0?",
-          'research.subtitle': "Les nouvelles recherches sur les maths des clés Monero, lues pour ce qu'elles changent.",
-          'research.subtitleChecked': "Les nouvelles recherches sur les maths des clés Monero, lues pour ce qu'elles changent, relevées toutes les {{min}} min, {{ago}}.",
+          'research.subtitle': "Les recherches sur la cryptographie de Monero, et ce qu'elles changent.",
+          'research.subtitleChecked': "Les recherches sur la cryptographie de Monero, et ce qu'elles changent. Vérifié {{ago}}.",
           'research.info': "Toutes les 10 minutes, nous relevons IACR ePrint, arXiv, HAL, le Monero Research Lab et les blogs des labos (Google, DeepMind, OpenAI, Quantinuum, Cloudflare, Trail of Bits) et de chercheurs en complexité. Les articles sur le logarithme discret, les courbes elliptiques, la factorisation ou le post-quantique sont lus un par un par Claude (API Anthropic) et notés selon leur effet sur Monero, d'aucun à critique. Une note élevée ou critique est vérifiée par un humain avant d'apparaître.",
           'research.broken': "Un article publié annonce une cassure pratique : voir ci-dessous",
           'research.papers': "Articles suivis",
@@ -467,7 +467,7 @@ export default {
           'reorgs.depthValue': 'profondeur {{n}}',
           'reorgs.all': 'tout',
           'reorgs.since': 'Sous surveillance depuis le {{d}}',
-          'reorgs.routine': "Une profondeur de 1, c'est la respiration du réseau : deux blocs trouvés presque en même temps, dont l'un cède la place. Au-delà, la chaîne a réécrit quelque chose qui tenait déjà.",
+          'reorgs.routine': "Profondeur 1 : deux blocs quasi simultanés, l'un est écarté. C'est normal. Au-delà, la chaîne a réécrit un bloc déjà admis.",
 
 
           'orphans.title': 'Blocs orphelins',

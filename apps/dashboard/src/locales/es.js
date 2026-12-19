@@ -378,8 +378,8 @@ export default {
           'section.consensus': 'Consenso y reorganizaciones',
           'section.crypto': "Criptografía",
           'research.title': "¿Resiste la criptografía de Monero?",
-          'research.subtitle': "Las nuevas investigaciones sobre las matemáticas de las claves de Monero, leídas por lo que cambian.",
-          'research.subtitleChecked': "Las nuevas investigaciones sobre las matemáticas de las claves de Monero, leídas por lo que cambian, revisadas cada {{min}} min, {{ago}}.",
+          'research.subtitle': "Las investigaciones sobre la criptografía de Monero, y lo que cambian.",
+          'research.subtitleChecked': "Las investigaciones sobre la criptografía de Monero, y lo que cambian. Revisado {{ago}}.",
           'research.info': "Cada 10 minutos revisamos IACR ePrint, arXiv, HAL, el Monero Research Lab y los blogs de laboratorios (Google, DeepMind, OpenAI, Quantinuum, Cloudflare, Trail of Bits) e investigadores en complejidad. Los artículos sobre logaritmo discreto, curvas elípticas, factorización o esquemas poscuánticos los lee uno a uno Claude (API de Anthropic) y se califican según su efecto en Monero, de ninguno a crítico. Una calificación alta o crítica la revisa una persona antes de mostrarse.",
           'research.broken': "Un artículo publicado anuncia una ruptura práctica: ver abajo",
           'research.papers': "Artículos seguidos",
@@ -467,7 +467,7 @@ export default {
           'reorgs.depthValue': 'profundidad {{n}}',
           'reorgs.all': 'todo',
           'reorgs.since': 'Bajo vigilancia desde el {{d}}',
-          'reorgs.routine': 'Una profundidad de 1 es la respiración de la red: dos bloques encontrados casi a la vez, uno de ellos descartado. Más allá, la cadena reescribió algo que ya se mantenía.',
+          'reorgs.routine': "Profundidad 1: dos bloques casi simultáneos, uno se descarta. Es normal. Más allá, la cadena reescribió un bloque ya aceptado.",
 
 
           'orphans.title': 'Bloques huérfanos',
