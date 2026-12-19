@@ -401,7 +401,8 @@ export default function ChainForkVisualizer({ hero = false }) {
     }
 
     const kMin = W / (MAX_VISIBLE * STEP)
-    const kInit = W / (9 * STEP)
+    // Sur telephone, 9 blocs rendent la chaine illisible : on en montre moins.
+    const kInit = W / ((W < 640 ? 3.5 : 9) * STEP)
     const zoom = d3.zoom().scaleExtent([Math.min(kMin, kInit), 8])
       .on('zoom', (event) => {
         g.attr('transform', event.transform)
@@ -541,7 +542,9 @@ export default function ChainForkVisualizer({ hero = false }) {
     const ro = new ResizeObserver(() => { if (!raf) raf = requestAnimationFrame(() => { raf = null; bump() }) })
     ro.observe(node)
     return () => { ro.disconnect(); if (raf) cancelAnimationFrame(raf) }
-  }, [])
+    // Le SVG n'existe qu'une fois les donnees chargees : sans status, l'observateur
+    // n'etait jamais branche et la largeur restait celle du premier rendu.
+  }, [status])
 
   const subtitle =
     status === 'ok'
