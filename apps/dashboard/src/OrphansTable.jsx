@@ -139,7 +139,10 @@ export default function OrphansTable() {
               ))}
             </tbody>
           </table>
-          <ShowMore rest={orphans.length - shown} onClick={() => setShown(n => n + PAGE)} />
+          {orphans.length > PAGE && (
+            <ShowMore rest={orphans.length - PAGE} expanded={shown > PAGE}
+              onClick={() => setShown(n => (n > PAGE ? PAGE : orphans.length))} />
+          )}
         </div>
       )}
       <BlockDetailModal selected={selected} onClose={() => setSelected(null)} />

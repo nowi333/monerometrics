@@ -48,7 +48,7 @@ export default function StatusBanner() {
             style={{ background: 'var(--color-border)' }} aria-hidden="true" />
           {bar('7.5em')}
         </div>
-        <div className="mt-3 pt-3 border-t flex flex-wrap gap-x-4 gap-y-1 text-[11.5px] font-mono"
+        <div className="mt-3 pt-3 border-t grid grid-cols-2 gap-x-4 gap-y-2 sm:flex sm:flex-wrap sm:gap-y-1 text-[11.5px] font-mono"
           style={{ borderColor: 'var(--color-border)' }}>
           {['13em', '16.5em', '18em', '14em'].map((w, i) => <span key={i}>{bar(w)}</span>)}
         </div>
@@ -100,11 +100,13 @@ export default function StatusBanner() {
           <InfoTooltip text={`${t('status.info')}\n\n${seuils}`} size={14} />
         </span>
       </div>
-      <div className="mt-3 pt-3 border-t flex flex-wrap gap-x-4 gap-y-1 text-[11.5px] font-mono"
+      {/* Sur telephone, une grille de deux colonnes alignees (libelle au-dessus de
+          la valeur) ; sur ordinateur, une seule ligne. */}
+      <div className="mt-3 pt-3 border-t grid grid-cols-2 gap-x-4 gap-y-2 sm:flex sm:flex-wrap sm:gap-y-1 text-[11.5px] font-mono"
         style={{ color: 'var(--color-dim)', borderColor: `color-mix(in srgb, ${tone} 18%, var(--color-border))` }}>
         {data.signals.map(s => (
-          <span key={s.key}>
-            {t(`status.sig.${s.key}`)}{' '}
+          <span key={s.key} className="flex flex-col sm:block min-w-0">
+            <span>{t(`status.sig.${s.key}`)}</span>{' '}
             <span style={{ color: s.level === 'ok' ? 'var(--color-text-secondary)' : COLOR[s.level] }}>
               {display(s)}
             </span>

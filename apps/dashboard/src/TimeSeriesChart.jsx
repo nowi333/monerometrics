@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from 'react'
+import { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { tooltipPlugin } from './chartTooltip'
 import { useThemeColors, shade } from './chartTheme'
@@ -12,12 +12,37 @@ import InfoTooltip from './InfoTooltip'
 import PanelState from './PanelState'
 import ApiCall from './ApiCall'
 import { usePolledData } from './usePolledData'
+import { useFullscreen } from './useFullscreen'
 
 Chart.register(LineElement, PointElement, LinearScale, CategoryScale, Tooltip, Legend, Filler)
 
 // En deca de ce nombre de points visibles, zoomer n'apporte plus rien.
 const MIN_POINTS = 5
 
+
+// Indices a garder pour tracer `ys` sur `buckets` colonnes : par colonne, le
+// premier, le minimum, le maximum et le dernier point, dans l'ordre. A l'ecran le
+// trace est identique (pics et creux compris), avec au plus quatre points par
+// pixel au lieu de milliers sur cinq ans.
+function decimate(ys, buckets) {
+  const n = ys.length
+  if (n <= buckets * 2) return null
+  const keep = []
+  const size = n / buckets
+  for (let b = 0; b < buckets; b++) {
+    const a = Math.floor(b * size), z = Math.min(n, Math.floor((b + 1) * size))
+    if (z <= a) continue
+    let lo = a, hi = a
+    for (let i = a + 1; i < z; i++) {
+      if (ys[i] < ys[lo]) lo = i
+      if (ys[i] > ys[hi]) hi = i
+    }
+    for (const i of [a, Math.min(lo, hi), Math.max(lo, hi), z - 1]) {
+      if (keep[keep.length - 1] !== i) keep.push(i)
+    }
+  }
+  return keep
+}
 
 function rgba(hex, a) {
   const n = parseInt(hex.slice(1), 16)
@@ -59,11 +84,11 @@ export default function TimeSeriesChart({
   fetcher, mapPoints, format, currentValue, fill = true, referenceY = null, yMax = null, emptyText = null,
   extraSeries = null, seriesLabel = null, footer = null, bandFill = false, headlineExtra = null, subtitle = null, showLegend = null, showChange = true, hoverReadout = true,
   headlineClass = 'text-2xl', context = null, apiPath = null, ranger = true,
+  showStats = true, plotHeight = 240,
 }) {
   const { t } = useTranslation()
   const [window_, setWindow] = useState(defaultWindow)
   const [switching, setSwitching] = useState(false)
-  const [isFs, setIsFs] = useState(false)
   const [range, setRange] = useState([0, 1])
   const boxRef = useRef(null)
   const plotRef = useRef(null)
@@ -86,11 +111,7 @@ export default function TimeSeriesChart({
     return () => cancelAnimationFrame(id)
   }, [data, status])
 
-  useEffect(() => {
-    const onFs = () => setIsFs(document.fullscreenElement === boxRef.current)
-    document.addEventListener('fullscreenchange', onFs)
-    return () => document.removeEventListener('fullscreenchange', onFs)
-  }, [])
+  const [isFs, toggleFs] = useFullscreen(boxRef)
 
   const changeWindow = (w) => {
     if (w === window_) return
@@ -111,7 +132,10 @@ export default function TimeSeriesChart({
     return [a, a + w]
   }, [])
 
-  const points = status === 'ok' ? mapPoints(data, window_) : []
+  // mapPoints formate une date par point : refait a chaque rendu (survol,
+  // zoom), cela coutait des centaines de millisecondes sur cinq ans.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const points = useMemo(() => (status === 'ok' ? mapPoints(data, window_) : []), [status, data, window_])
   const n = points.length
   const [lo, hi] = range
   const i0 = Math.max(0, Math.floor(lo * (n - 1)))
@@ -183,10 +207,16 @@ export default function TimeSeriesChart({
   }
 
   const ys = visible.map(p => p.y)
+  // Ce qui est trace : `visible` decime a la largeur du graphique. Les
+  // statistiques et la variation restent calculees sur tous les points visibles.
+  // Colonnes ~ largeur du trace en pixels (la carte ne depasse pas la fenetre).
+  const keep = decimate(ys, Math.max(200, Math.min(1000, typeof window !== 'undefined' ? window.innerWidth : 800)))
+  const shown = keep ? keep.map(i => visible[i]) : visible
+  const pick = (arr) => (keep ? keep.map(i => arr[i]) : arr)
   const stats = ys.length
     ? { min: Math.min(...ys), max: Math.max(...ys), avg: ys.reduce((a, b) => a + b, 0) / ys.length }
     : null
-  const allYs = points.map(p => p.y)
+  const allYs = useMemo(() => points.map(p => p.y), [points])
   const current = allYs.length ? (currentValue ? currentValue(data, allYs) : allYs[allYs.length - 1]) : null
   // Variation d'un bout a l'autre de la fenetre visible, pas de la serie entiere.
   const change = ys.length > 1 && ys[0] !== 0 ? (ys[ys.length - 1] - ys[0]) / Math.abs(ys[0]) * 100 : null
@@ -228,11 +258,7 @@ export default function TimeSeriesChart({
           style={{ borderColor: 'var(--color-border)', color: 'var(--color-text)' }}>
           {windows.map(w => <option key={w} value={w}>{w}</option>)}
         </select>
-        <Btn onClick={() => {
-          if (!boxRef.current) return
-          if (!document.fullscreenElement) boxRef.current.requestFullscreen?.()
-          else document.exitFullscreen?.()
-        }} title={t('charts.fullscreen')}>
+        <Btn onClick={toggleFs} active={isFs} title={t('charts.fullscreen')}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
         </Btn>
       </div>
@@ -247,12 +273,12 @@ export default function TimeSeriesChart({
   )
 
   if (status !== 'ok') {
-    return wrap(<PanelState status={status} variant="chart" height={240} emptyText={emptyText} />)
+    return wrap(<PanelState status={status} variant="chart" height={plotHeight} emptyText={emptyText} />)
   }
 
   const datasets = [{
     label: seriesLabel || title,
-    data: ys,
+    data: pick(ys),
     borderColor: color,
     backgroundColor: rgba(color, 0.12),
     borderWidth: 1.8,
@@ -264,7 +290,7 @@ export default function TimeSeriesChart({
   if (referenceY) {
     datasets.push({
       label: referenceY.label,
-      data: visible.map(() => referenceY.value),
+      data: shown.map(() => referenceY.value),
       borderColor: theme.success,
       borderWidth: 2,
       borderDash: [6, 4],
@@ -276,7 +302,7 @@ export default function TimeSeriesChart({
     for (const serie of extraSeries(data, window_)) {
       datasets.push({
         label: serie.label,
-        data: serie.data.slice(i0, i1 + 1),
+        data: pick(serie.data.slice(i0, i1 + 1)),
         borderColor: shade(serie.color, theme.light),
         backgroundColor: rgba(shade(serie.color, theme.light), 0.10),
         borderWidth: 1.6,
@@ -289,7 +315,7 @@ export default function TimeSeriesChart({
     }
   }
 
-  const chartData = { labels: visible.map(p => p.label), datasets }
+  const chartData = { labels: shown.map(p => p.label), datasets }
   const restoreReadout = () => {
     if (readoutRef.current) readoutRef.current.textContent = format(current)
   }
@@ -301,7 +327,7 @@ export default function TimeSeriesChart({
     interaction: { mode: 'index', intersect: false },
     onHover: (evt, elements) => {
       if (!hoverReadout || !readoutRef.current) return
-      const p = elements && elements.length ? visible[elements[0].index] : null
+      const p = elements && elements.length ? shown[elements[0].index] : null
       readoutRef.current.textContent = p ? format(p.y) : format(current)
     },
     plugins: {
@@ -309,12 +335,12 @@ export default function TimeSeriesChart({
         display: showLegend != null ? showLegend : (!!referenceY || !!extraSeries),
         labels: { color: theme.dim, font: { size: 11 }, usePointStyle: true, pointStyle: 'line', boxWidth: 22, boxHeight: 2 },
       },
-      crosshair: { format, labels: visible.map(p => p.full ?? p.label) },
+      crosshair: { format, labels: shown.map(p => p.full ?? p.label) },
       lastValueTag: { format, color },
       tooltip: {
         ...tooltipPlugin,
         callbacks: {
-          title: (items) => items.length ? (visible[items[0].dataIndex]?.full ?? '') : '',
+          title: (items) => items.length ? (shown[items[0].dataIndex]?.full ?? '') : '',
           label: (ctx) => [ctx.dataset.label, format(ctx.parsed.y)],
         },
       },
@@ -339,7 +365,7 @@ export default function TimeSeriesChart({
         onPointerDown={onPointerDown}
         onKeyDown={onKeyDown}
         className="relative outline-none"
-        style={{ height: isFs ? '72vh' : '240px', cursor: 'grab', touchAction: 'pan-y' }}
+        style={{ height: isFs ? '72vh' : `${plotHeight}px`, cursor: 'grab', touchAction: 'pan-y' }}
       >
         <Line key={window_} ref={chartRef} data={chartData} options={options} plugins={[crosshair, lastValueTag]} />
         {switching && (
@@ -370,7 +396,7 @@ export default function TimeSeriesChart({
         <div className="flex flex-col sm:flex-row sm:flex-wrap gap-x-5 gap-y-1 mt-3 text-xs font-mono" style={{ color: 'var(--color-dim)' }}>
           {footer(data)}
         </div>
-      ) : stats && (
+      ) : showStats && stats && (
         <div className="flex flex-wrap gap-x-5 gap-y-1 mt-3 text-xs font-mono" style={{ color: 'var(--color-dim)' }}>
           <span>{t('charts.min')} <span style={{ color: 'var(--color-text-secondary)' }}>{format(stats.min)}</span></span>
           <span>{t('charts.avg')} <span style={{ color: 'var(--color-text-secondary)' }}>{format(stats.avg)}</span></span>

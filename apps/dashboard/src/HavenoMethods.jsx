@@ -43,51 +43,55 @@ export default function HavenoMethods() {
 
   const span = Math.max(...data.methods.map(m => Math.abs(m.avg_premium_pct ?? 0)), 1)
 
+  // Une ligne par moyen de paiement, lisible d'un coup d'oeil sur tous les
+  // supports : le nom et sa nature a gauche, la prime en evidence a droite, puis
+  // une barre proportionnelle a la prime avec le nombre de transactions et le
+  // volume. Memes donnees que l'ancien tableau.
+  const fmtVol = (v) => (v != null ? Math.round(v).toLocaleString(i18n.language) : '—')
   return wrap(
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm" style={{ borderCollapse: 'collapse' }}>
-        <thead>
-          <tr style={{ color: 'var(--color-dim)' }} className="text-xs uppercase tracking-wide">
-            <th className="text-left font-medium pb-2">{t('haveno.methods.method')}</th>
-            <th className="text-right font-medium pb-2 pl-3">{t('haveno.methods.trades')}</th>
-            <th className="text-right font-medium pb-2 pl-3 hidden sm:table-cell">{t('haveno.methods.volume')}</th>
-            <th className="text-right font-medium pb-2 pl-3">{t('haveno.methods.premium')}</th>
-            <th className="text-left font-medium pb-2 pl-3 w-[38%] hidden sm:table-cell"></th>
-          </tr>
-        </thead>
-        <tbody style={{ fontFamily: 'var(--font-mono)' }}>
-          {data.methods.map(m => {
-            const p = m.avg_premium_pct ?? 0
-            const color = m.reversible === true ? 'var(--color-danger)'
-              : m.reversible === false ? 'var(--color-success)' : 'var(--color-dim)'
-            return (
-              <tr key={m.payment_method} style={{ borderTop: '1px solid var(--color-border)' }}>
-                <td className="py-2 pr-2" style={{ color: 'var(--color-text)' }}>
-                  <span className="block leading-tight">{m.payment_method.replace(/_/g, ' ').toLowerCase()}</span>
+    <div>
+      <div className="flex justify-between text-xs pb-2" style={{ color: 'var(--color-dim)' }}>
+        <span>{t('haveno.methods.method')}</span>
+        <span>{t('haveno.methods.premium')}</span>
+      </div>
+      <ul>
+        {data.methods.map(m => {
+          const p = m.avg_premium_pct ?? 0
+          const color = m.reversible === true ? 'var(--color-danger)'
+            : m.reversible === false ? 'var(--color-success)' : 'var(--color-dim)'
+          const name = m.payment_method.replace(/_/g, ' ').toLowerCase()
+          return (
+            <li key={m.payment_method} className="py-2.5" style={{ borderTop: '1px solid var(--color-border)' }}>
+              <div className="flex items-baseline justify-between gap-3">
+                <div className="min-w-0 flex items-center gap-2 flex-wrap">
+                  <span className="text-sm font-medium" style={{ color: 'var(--color-text)' }}>
+                    {name.charAt(0).toUpperCase() + name.slice(1)}
+                  </span>
                   {m.reversible != null && (
-                    <span className="text-[9.5px] uppercase tracking-wide" style={{ color }}>
+                    <span className="text-[10px] leading-none rounded-full px-1.5 py-0.5"
+                      style={{ color, background: `color-mix(in srgb, ${color} 14%, transparent)` }}>
                       {m.reversible ? t('haveno.methods.reversible') : t('haveno.methods.final')}
                     </span>
                   )}
-                </td>
-                <td className="py-2 pl-3 text-right tabular-nums" style={{ color: 'var(--color-text-secondary)' }}>{m.trades}</td>
-                <td className="py-2 pl-3 text-right tabular-nums hidden sm:table-cell" style={{ color: 'var(--color-text-secondary)' }}>
-                  {m.volume_xmr != null ? Math.round(m.volume_xmr).toLocaleString(i18n.language) : '—'}
-                </td>
-                <td className="py-2 pl-3 text-right font-semibold tabular-nums whitespace-nowrap" style={{ color }}>
+                </div>
+                <span className="font-mono text-base font-semibold tabular-nums whitespace-nowrap" style={{ color }}>
                   {p > 0 ? '+' : ''}{p.toFixed(2)}%
-                </td>
-                <td className="py-2 pl-3 hidden sm:table-cell">
-                  <div className="h-2 rounded-sm" style={{
-                    width: `${Math.max(2, (Math.abs(p) / span) * 100)}%`,
-                    background: color, opacity: 0.55,
+                </span>
+              </div>
+              <div className="flex items-center gap-3 mt-1.5">
+                <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--color-bg)' }}>
+                  <div className="h-full rounded-full" style={{
+                    width: `${Math.max(2, (Math.abs(p) / span) * 100)}%`, background: color, opacity: 0.7,
                   }} />
-                </td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
+                </div>
+                <span className="font-mono text-[11px] tabular-nums whitespace-nowrap w-[9.5rem] text-right shrink-0" style={{ color: 'var(--color-dim)' }}>
+                  {m.trades} {t('haveno.methods.trades').toLowerCase()} · {fmtVol(m.volume_xmr)} XMR
+                </span>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
     </div>
   )
 }

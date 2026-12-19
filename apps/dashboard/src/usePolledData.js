@@ -14,6 +14,7 @@ export function usePolledData(fetcher, ready, deps = [], interval = 30000, jitte
   // dater sa mesure sans refaire d'appel.
   const [updatedAt, setUpdatedAt] = useState(null)
   const ref = useRef({ fetcher, ready })
+  const mounted = useRef(false)
 
 
   useEffect(() => {
@@ -71,7 +72,11 @@ export function usePolledData(fetcher, ready, deps = [], interval = 30000, jitte
     // meme seconde. Un decalage aleatoire etale la rafale sans retarder
     // perceptiblement l'affichage. Les deux bandeaux de tete en sont dispenses :
     // ils sont les premiers vus, et deux requetes de plus ne font pas la rafale.
-    firstId = setTimeout(() => load(), jitterMs ? Math.random() * jitterMs : 0)
+    // Le decalage ne vaut qu'au demarrage : quand l'utilisateur change de
+    // fenetre, il attend sa reponse, on charge tout de suite.
+    const delay = mounted.current || !jitterMs ? 0 : Math.random() * jitterMs
+    mounted.current = true
+    firstId = setTimeout(() => load(), delay)
     start()
     document.addEventListener('visibilitychange', onVisibility)
     return () => {

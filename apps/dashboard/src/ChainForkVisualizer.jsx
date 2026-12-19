@@ -9,6 +9,7 @@ import { poolColor } from './poolColors'
 import BlockDetailModal from './BlockDetailModal'
 import TxResult from './TxResult'
 import SponsorCredit from './SponsorCredit'
+import { useFullscreen } from './useFullscreen'
 
 const SOURCE_STROKE = {
   viewkey_proof: 'var(--color-success)',
@@ -71,6 +72,9 @@ export default function ChainForkVisualizer({ hero = false }) {
   const { t } = useTranslation()
   const svgRef = useRef(null)
   const containerRef = useRef(null)
+  const [isFullscreen, toggleFullscreen] = useFullscreen(containerRef)
+  // Ecran tactile : on parle de toucher, glisser et pincer plutot que de clic et molette.
+  const coarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches
   const contentRef = useRef(null)
   const zoomRef = useRef(null)
   const rafRef = useRef(null)
@@ -91,7 +95,6 @@ export default function ChainForkVisualizer({ hero = false }) {
   const [stats, setStats] = useState({ blocks: 0, reorgs: 0, hasOrphans: false, lanes: 0 })
   const [tooltip, setTooltip] = useState(null)
   const [selected, setSelected] = useState(null)
-  const [isFullscreen, setIsFullscreen] = useState(false)
   const [interacted, setInteracted] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
   const [query, setQuery] = useState('')
@@ -462,11 +465,6 @@ export default function ChainForkVisualizer({ hero = false }) {
     else if (k === '0') { e.preventDefault(); handleReset() }
   }
   const handleReset = () => { hasInteractedRef.current = false; highlightRef.current = null; anchorRef.current = tipRef.current; bump() }
-  const toggleFullscreen = () => {
-    if (!containerRef.current) return
-    if (!isFullscreen) containerRef.current.requestFullscreen?.()
-    else document.exitFullscreen?.()
-  }
 
   const focusHeight = useCallback((h) => {
     hasInteractedRef.current = true
@@ -529,11 +527,6 @@ export default function ChainForkVisualizer({ hero = false }) {
     return () => window.removeEventListener('mm:focus-block', onFocusBlock)
   }, [goToHeight])
 
-  useEffect(() => {
-    const handler = () => setIsFullscreen(!!document.fullscreenElement)
-    document.addEventListener('fullscreenchange', handler)
-    return () => document.removeEventListener('fullscreenchange', handler)
-  }, [])
 
   useEffect(() => {
     const node = svgRef.current
@@ -632,7 +625,7 @@ export default function ChainForkVisualizer({ hero = false }) {
           />
           {!interacted && (
             <div
-              className="absolute top-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 text-xs rounded-full border px-3 py-1.5 pointer-events-none"
+              className="absolute top-3 inset-x-3 mx-auto w-fit flex items-center gap-2 text-xs rounded-2xl border px-3 py-1.5 pointer-events-none"
               style={{ background: 'var(--color-card)', borderColor: 'var(--color-border)', color: 'var(--color-dim)' }}
             >
               <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true" className="shrink-0">
@@ -644,7 +637,11 @@ export default function ChainForkVisualizer({ hero = false }) {
                   strokeLinejoin="round"
                 />
               </svg>
-              {t('fork.clickHint')}
+              {/* Une seule pastille : ce qu'on peut cliquer, et comment se deplacer. */}
+              <span className="flex flex-col leading-snug">
+                <span>{t(coarse ? 'fork.clickHintTouch' : 'fork.clickHint')}</span>
+                <span style={{ opacity: 0.8 }}>{t(coarse ? 'fork.navHintTouch' : 'fork.navHint')}</span>
+              </span>
             </div>
           )}
         </div>

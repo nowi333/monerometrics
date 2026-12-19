@@ -24,6 +24,11 @@ export default function FeeHistory() {
       color="#3b82f6"
       windows={['24h', '7d', '30d', '90d', '1y']}
       defaultWindow="30d"
+      // Une ligne plate attendue : ni min/moy/max, ni navigateur, graphique reduit.
+      showStats={false}
+      ranger={false}
+      showChange={false}
+      plotHeight={140}
       fetcher={(w) => api.networkFeesHistory(w)}
       mapPoints={(d, w) => {
         if (d.points.length < MIN_POINTS) return []

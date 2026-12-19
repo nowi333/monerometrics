@@ -407,3 +407,17 @@ button:not(:disabled),
 .mm-hit { position: relative; }
 .mm-hit::after { content: ''; position: absolute; inset: -12px; }
 .mm-hit-y::after { inset: -12px 0; }
+
+/* Plein ecran simule (Safari iPhone, sans API Fullscreen) : voir useFullscreen. */
+.mm-pseudo-fs {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 60;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  overflow-y: auto;
+  padding-top: max(1rem, env(safe-area-inset-top)) !important;
+  padding-bottom: max(1rem, env(safe-area-inset-bottom)) !important;
+  padding-left: max(1rem, env(safe-area-inset-left)) !important;
+  padding-right: max(1rem, env(safe-area-inset-right)) !important;
+}
