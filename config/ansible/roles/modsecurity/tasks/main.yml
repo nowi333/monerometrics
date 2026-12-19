@@ -1,15 +1,55 @@
 ---
 
+# libmodsecurity d'Ubuntu 24.04 (3.0.12) est trop ancien pour les CRS 4.25.1+
+# (il faut 3.0.16 au moins). Le depot Digitalwave, tenu par un mainteneur de
+# ModSecurity et des CRS, publie le moteur a jour pour le nginx d'Ubuntu. Un
+# pin APT limite ce depot aux seuls paquets ModSecurity.
+- name: Install Digitalwave ModSecurity signing key
+  ansible.builtin.copy:
+    src: digitalwave-modsecurity.gpg
+    dest: /etc/apt/keyrings/digitalwave-modsecurity.gpg
+    owner: root
+    group: root
+    mode: '0644'
+  become: true
+
+- name: Restrict the Digitalwave repository to ModSecurity packages
+  ansible.builtin.copy:
+    dest: /etc/apt/preferences.d/digitalwave-modsecurity
+    content: |
+      Package: libmodsecurity3t64 libmodsecurity-dev libnginx-mod-http-modsecurity
+      Pin: origin modsecurity.digitalwave.hu
+      Pin-Priority: 600
+
+      Package: *
+      Pin: origin modsecurity.digitalwave.hu
+      Pin-Priority: -1
+    owner: root
+    group: root
+    mode: '0644'
+  become: true
+
+- name: Add Digitalwave ModSecurity repository
+  ansible.builtin.deb822_repository:
+    name: digitalwave-modsecurity
+    uris: https://modsecurity.digitalwave.hu/ubuntu/
+    suites: "{{ ansible_facts['distribution_release'] }}-backports"
+    components: main
+    signed_by: /etc/apt/keyrings/digitalwave-modsecurity.gpg
+  become: true
+  register: dw_repo
+
 - name: Install ModSecurity v3 library and nginx connector
   ansible.builtin.apt:
     name:
       - libmodsecurity3t64
       - libnginx-mod-http-modsecurity
       - git
-    state: present
+    state: latest
     update_cache: true
-    cache_valid_time: 3600
+    cache_valid_time: "{{ 0 if dw_repo.changed else 3600 }}"
   become: true
+  notify: Restart nginx after modsec engine upgrade
 
 - name: Create ModSecurity config directory
   ansible.builtin.file:
@@ -36,19 +76,65 @@
   become: true
   when: not unicode_mapping_stat.stat.exists
 
-- name: Clone OWASP CRS repository at specific LTS version
+# Chaque version des CRS a son repertoire ; crs pointe sur la version active.
+# Si nginx refuse les nouvelles regles, le lien revient sur l'ancienne version
+# et le play echoue : la configuration sur disque reste toujours valide.
+- name: Clone OWASP CRS at the pinned LTS version
   ansible.builtin.git:
     repo: "{{ modsecurity_crs_repo }}"
-    dest: "{{ modsecurity_crs_install_dir }}"
+    dest: "{{ modsecurity_crs_install_dir }}-{{ modsecurity_crs_version }}"
     version: "{{ modsecurity_crs_version }}"
     depth: 1
     force: true
   become: true
-  register: crs_clone
 
-- name: Display CRS clone result
-  ansible.builtin.debug:
-    msg: "CRS {{ modsecurity_crs_version }} cloned at {{ modsecurity_crs_install_dir }} (changed={{ crs_clone.changed }})"
+- name: Inspect current CRS path
+  ansible.builtin.stat:
+    path: "{{ modsecurity_crs_install_dir }}"
+  register: crs_current
+  become: true
+
+- name: Retire the pre-symlink CRS directory
+  ansible.builtin.command:
+    cmd: "mv {{ modsecurity_crs_install_dir }} {{ modsecurity_crs_install_dir }}-legacy"
+  become: true
+  when: crs_current.stat.exists and crs_current.stat.isdir and not crs_current.stat.islnk
+  changed_when: true
+
+- name: Switch CRS to the pinned version, rolling back if nginx rejects it
+  become: true
+  block:
+    - name: Point crs at the pinned version
+      ansible.builtin.file:
+        src: "{{ modsecurity_crs_install_dir }}-{{ modsecurity_crs_version }}"
+        dest: "{{ modsecurity_crs_install_dir }}"
+        state: link
+        force: true
+      register: crs_link
+
+    - name: Validate nginx configuration with the new rules
+      ansible.builtin.command: nginx -t
+      changed_when: false
+      when: crs_link.changed
+
+  rescue:
+    - name: Roll crs back to the previous rules
+      ansible.builtin.file:
+        src: "{{ crs_current.stat.lnk_source | default(modsecurity_crs_install_dir ~ '-legacy') }}"
+        dest: "{{ modsecurity_crs_install_dir }}"
+        state: link
+        force: true
+
+    - name: Fail after rollback
+      ansible.builtin.fail:
+        msg: "nginx rejected CRS {{ modsecurity_crs_version }}; rolled back to the previous rules."
+
+- name: Reload nginx when the rules changed
+  ansible.builtin.systemd:
+    name: nginx
+    state: reloaded
+  become: true
+  when: crs_link.changed
 
 - name: Deploy modsecurity.conf
   ansible.builtin.template:

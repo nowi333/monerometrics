@@ -5,3 +5,18 @@
     name: nginx
     state: reloaded
   become: true
+
+# Un reload ne recharge pas une bibliotheque deja chargee : apres une mise a jour
+# du moteur, nginx est redemarre, une fois sa configuration validee.
+- name: Validate nginx before restart
+  ansible.builtin.command: nginx -t
+  changed_when: false
+  become: true
+  listen: Restart nginx after modsec engine upgrade
+
+- name: Restart nginx
+  ansible.builtin.systemd:
+    name: nginx
+    state: restarted
+  become: true
+  listen: Restart nginx after modsec engine upgrade
