@@ -1474,7 +1474,8 @@ async def haveno_methods(window: str=Query('180d', pattern='^(30d|90d|180d|1y|al
             rows = await conn.fetch(f"""
                 SELECT t.payment_method,
                        count(*)::int AS trades,
-                       sum(t.base_vol) AS volume_xmr,
+                       sum(t.rel_vol) AS volume_xmr,
+                       sum(t.base_vol) AS volume_fiat,
                        avg(t.price / s.price - 1) * 100 AS avg_premium,
                        percentile_cont(0.5) WITHIN GROUP (ORDER BY t.price / s.price - 1) * 100 AS median_premium,
                        stddev(t.price / s.price - 1) * 100 AS stddev_premium
@@ -1493,6 +1494,7 @@ async def haveno_methods(window: str=Query('180d', pattern='^(30d|90d|180d|1y|al
         payment_method=r['payment_method'] or 'UNKNOWN',
         trades=r['trades'],
         volume_xmr=round(float(r['volume_xmr']), 2) if r['volume_xmr'] is not None else None,
+        volume_fiat=round(float(r['volume_fiat']), 2) if r['volume_fiat'] is not None else None,
         avg_premium_pct=round(float(r['avg_premium']), 2) if r['avg_premium'] is not None else None,
         median_premium_pct=round(float(r['median_premium']), 2) if r['median_premium'] is not None else None,
         stddev_premium_pct=round(float(r['stddev_premium']), 2) if r['stddev_premium'] is not None else None,
@@ -1554,7 +1556,7 @@ async def haveno_trades(limit: int=Query(100, ge=1, le=1000),
         async with pool.acquire() as conn:
             rows = await conn.fetch("""
                 SELECT EXTRACT(EPOCH FROM t.traded_at)::bigint AS timestamp_unix,
-                       t.price, t.payment_method, t.base_vol,
+                       t.price, t.payment_method, t.base_vol, t.rel_vol,
                        CASE WHEN s.price IS NOT NULL THEN (t.price / s.price - 1) * 100 END AS premium
                 FROM haveno_trades t
                 LEFT JOIN spot_daily s ON s.day = t.traded_at::date AND s.currency = t.currency
@@ -1568,6 +1570,8 @@ async def haveno_trades(limit: int=Query(100, ge=1, le=1000),
         timestamp_unix=r['timestamp_unix'], price=float(r['price']),
         payment_method=r['payment_method'],
         base_vol=float(r['base_vol']) if r['base_vol'] is not None else None,
+        volume_fiat=float(r['base_vol']) if r['base_vol'] is not None else None,
+        volume_xmr=float(r['rel_vol']) if r['rel_vol'] is not None else None,
         premium_pct=round(float(r['premium']), 2) if r['premium'] is not None else None,
     ) for r in rows]
     return HavenoTradesResponse(currency=currency, count=len(trades), trades=trades)

@@ -329,7 +329,8 @@ class ExternalUsageResponse(BaseModel):
 class HavenoMethod(BaseModel):
     payment_method: str
     trades: int
-    volume_xmr: Optional[float] = None
+    volume_xmr: Optional[float] = Field(None, description='Traded volume in XMR.')
+    volume_fiat: Optional[float] = Field(None, description='Traded volume in the requested fiat currency.')
     avg_premium_pct: Optional[float] = None
     median_premium_pct: Optional[float] = None
     stddev_premium_pct: Optional[float] = None
@@ -370,7 +371,9 @@ class HavenoTrade(BaseModel):
     timestamp_unix: int
     price: float
     payment_method: Optional[str] = None
-    base_vol: Optional[float] = None
+    base_vol: Optional[float] = Field(None, description='Deprecated: same as volume_fiat (amount in the quote currency, not XMR).')
+    volume_xmr: Optional[float] = Field(None, description='Trade size in XMR.')
+    volume_fiat: Optional[float] = Field(None, description='Trade size in the quote currency.')
     premium_pct: Optional[float] = None
 
 
