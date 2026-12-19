@@ -6,6 +6,7 @@ est celui de l'API depth level=2 de haveno.markets, pour que le reste du code
 n'ait pas a savoir d'ou vient le carnet.
 """
 import os
+import time
 import grpc
 
 ADDR = os.getenv('HAVENO_NODE', 'haveno:3201')
@@ -29,6 +30,8 @@ def depth(currency: str, timeout: float = 20) -> dict:
     with grpc.insecure_channel(ADDR) as ch:
         stub = grpc_pb2_grpc.OffersStub(ch)
         for direction in ('SELL', 'BUY'):
+            # Le noeud limite GetOffers a 3 appels/s.
+            time.sleep(0.4)
             reply = stub.GetOffers(grpc_pb2.GetOffersRequest(direction=direction, currency_code=currency),
                                    metadata=meta, timeout=timeout)
             for o in reply.offers:
