@@ -279,7 +279,7 @@ async def month_report(conn, ym: str) -> dict:
         'two_largest_share_pct': round(sum(r['n'] for r in named[:2]) * 100 / total, 2) if total else 0,
         'nakamoto': seo._nakamoto(pools, total),
         'unattributed_pct': round(share.get('unknown', 0), 2),
-        'proven_pct': round(provenance.get('viewkey_proof', 0), 2),
+        'proven_pct': round(provenance.get('viewkey_proof', 0) + provenance.get('sidechain_proof', 0), 2),
         'pool_api_pct': round(provenance.get('pool_api', 0), 2),
         'hashrate_hs': (chain['diff'] or 0) / BLOCK_SECONDS,
         'avg_txs_per_block': round(chain['txs'] or 0, 1),

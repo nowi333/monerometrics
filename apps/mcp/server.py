@@ -239,7 +239,7 @@ async def pool_sources() -> dict:
 
 @mcp.tool(annotations=READ_ONLY)
 async def chain_provenance(window: AggWindow = "24h") -> dict:
-    """Evidence quality behind pool attribution over a window: share of blocks proven cryptographically by view key, claimed by a pool API, inferred from the coinbase, or unattributed, plus claims a pool could not prove with its own key and the merge-mined share.
+    """Evidence quality behind pool attribution over a window: share of blocks proven cryptographically (pool view key, or P2Pool sidechain coinbase key), claimed by a pool API, inferred from an audited coinbase fingerprint, or unattributed, plus claims a pool could not prove with its own key and the merge-mined share.
 
     Use this to judge how far to trust pool_distribution.
     """
@@ -248,7 +248,7 @@ async def chain_provenance(window: AggWindow = "24h") -> dict:
 
 @mcp.tool(annotations=READ_ONLY)
 async def get_block(hash: Hash64) -> dict:
-    """Full detail of one block given its exact 64-character hash: height, previous hash, timestamp, size, difficulty, reward, coinbase, transaction hashes, merge-mining tag, mining pool and, when proven, the view-key proof inputs.
+    """Full detail of one block given its exact 64-character hash: height, previous hash, timestamp, size, difficulty, reward, coinbase, transaction hashes, merge-mining tag, mining pool and, when proven, the inputs to redo the proof (view key and wallet, or P2Pool coinbase private key and merge-mining root).
 
     Use this when you already have a block hash (e.g. from recent_orphans or chain_fork_window). If you only have a height, use search_block.
     """

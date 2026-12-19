@@ -196,7 +196,15 @@ def _output_matches(out_key: bytes, deriv: bytes, B, index: int) -> bool:
 
 
 def load_pools(path: str | None = None) -> dict:
-    """Pools that publish a view key, as {name: {address, viewkey}}."""
+    """Pools that publish a view key.
+
+    {name: {address, viewkey}} for a pool with one wallet, or
+    {name: {wallets: [{address, viewkey, from, until}, ...]}} for a pool that
+    rotates wallets (Qubic changes its wallet every weekly epoch). `from` and
+    `until` are unix times bounding when a wallet is tried, so retired wallets
+    cost nothing on new blocks. `coinbase_payouts: true` marks a pool that pays
+    its miners inside the coinbase, where its own output is one among many.
+    """
     path = path or os.getenv("POOL_PROOFS_FILE", os.path.join(os.path.dirname(__file__), "pool_proofs.json"))
     try:
         with open(path) as f:
@@ -206,23 +214,61 @@ def load_pools(path: str | None = None) -> dict:
         return {}
 
 
+class _Wallet:
+    __slots__ = ("address", "viewkey", "spend", "start", "end")
+
+    def __init__(self, address, viewkey, spend, start, end):
+        self.address, self.viewkey, self.spend = address, viewkey, spend
+        self.start, self.end = start, end
+
+    def active(self, ts) -> bool:
+        if ts is None:
+            return True
+        return (self.start is None or ts >= self.start) and (self.end is None or ts <= self.end)
+
+
 _POOLS = None
+# {pool: [wallet, ...]}
 _KEYS = {}
+# Pools qui paient leurs mineurs dans le coinbase : une sortie a eux parmi
+# d'autres y prouve qu'ils ont construit le bloc.
+_COINBASE_PAYOUTS = set()
 # Point B de chaque cle de depense, decompresse une seule fois.
 _SPEND_POINTS = {}
 VERIFIED = set()
 
 
+def viewkey_matches_address(viewkey: bytes, address: str) -> bool:
+    """A secret view key must give the address's public view key: a = a*G."""
+    _, view_pub = address_keys(address)
+    return _compress(_scalarmult(G, int.from_bytes(viewkey, "little") % L)) == view_pub
+
+
 def _ensure_loaded():
     global _POOLS
-    if _POOLS is None:
-        _POOLS = load_pools()
-        for name, p in _POOLS.items():
+    if _POOLS is not None:
+        return
+    # Sans Keccak, chaque preuve echouerait en silence et tous les blocs
+    # paraitraient non attribues : on refuse de demarrer plutot.
+    keccak256(b"")
+    _POOLS = load_pools()
+    for name, p in _POOLS.items():
+        entries = p.get("wallets") or [p]
+        wallets = []
+        for e in entries:
             try:
-                spend, _ = address_keys(p["address"])
-                _KEYS[name] = (bytes.fromhex(p["viewkey"]), spend)
-            except Exception as e:
-                log.warning(f"bad proof entry {name}: {e}")
+                vk = bytes.fromhex(e["viewkey"])
+                if not viewkey_matches_address(vk, e["address"]):
+                    log.error(f"proof entry {name} {e['address'][:8]}: view key does not belong to the address, ignored")
+                    continue
+                spend, _ = address_keys(e["address"])
+                wallets.append(_Wallet(e["address"], vk, spend, e.get("from"), e.get("until")))
+            except Exception as ex:
+                log.warning(f"bad proof entry {name}: {ex}")
+        if wallets:
+            _KEYS[name] = wallets
+            if p.get("coinbase_payouts"):
+                _COINBASE_PAYOUTS.add(name)
 
 
 def _match(miner_tx: dict, vk: bytes, spend: bytes) -> bool:
@@ -254,8 +300,7 @@ def self_check(samples: dict) -> dict:
     for name, mt in samples.items():
         if name not in _KEYS:
             continue
-        vk, spend = _KEYS[name]
-        ok = _match(mt, vk, spend)
+        ok = any(_match(mt, w.viewkey, w.spend) for w in _KEYS[name])
         results[name] = ok
         if ok:
             VERIFIED.add(name)
@@ -271,8 +316,21 @@ def provable_pools() -> set:
     return set(_KEYS)
 
 
-def identify(miner_tx: dict) -> str | None:
+def identify(miner_tx: dict, timestamp: int | None = None) -> str | None:
     """Identify the pool that mined a coinbase, by view-key proof. None if no match."""
+    found = identify_proof(miner_tx, timestamp)
+    return found[0] if found else None
+
+
+def identify_proof(miner_tx: dict, timestamp: int | None = None) -> tuple[str, str] | None:
+    """(pool, wallet address) proven by a view key, or None.
+
+    A view key proves that an output pays the pool. It proves the pool built
+    the block only when the pool takes the whole reward (a single output), or
+    when the pool is one that pays its miners in the coinbase. Anywhere else, a
+    pool output among many is a payout, not authorship: a pool mining on
+    P2Pool is paid inside every P2Pool block of its window.
+    """
     _ensure_loaded()
     if not _KEYS:
         return None
@@ -289,26 +347,167 @@ def identify(miner_tx: dict) -> str | None:
             outs.append((i, bytes.fromhex(k)))
     if not outs:
         return None
+    single = len(miner_tx.get("vout") or []) == 1
+    # Forme P2Pool : cle publique, nonce, puis engagement de merge-mining.
+    # Une pool qui paie dans le coinbase et mine aussi sur P2Pool y touche une
+    # part ; seule la preuve de la sidechain peut attribuer ces blocs.
+    p2pool_shaped = not single and extra_tags(miner_tx) == [1, 2, 3]
 
     # La derivation 8*a*R ne depend que de la transaction et de la cle de vue :
-    # une multiplication scalaire par pool, pas une par sortie.
+    # une multiplication scalaire par cle, pas une par sortie.
     try:
         R_point = _decompress(R)
     except Exception:
         return None
-    for name, (vk, spend) in _KEYS.items():
-        try:
-            a = int.from_bytes(vk, "little") % L
-            deriv = _compress(_scalarmult(_scalarmult(R_point, a), 8))
-            B = _SPEND_POINTS.get(spend)
-            if B is None:
-                B = _SPEND_POINTS[spend] = _decompress(spend)
-        except Exception:
+    for name, wallets in _KEYS.items():
+        if not single and (name not in _COINBASE_PAYOUTS or p2pool_shaped):
             continue
-        for i, out_key in outs:
+        for w in wallets:
+            if not w.active(timestamp):
+                continue
             try:
-                if _output_matches(out_key, deriv, B, i):
-                    return name
+                a = int.from_bytes(w.viewkey, "little") % L
+                deriv = _compress(_scalarmult(_scalarmult(R_point, a), 8))
+                B = _SPEND_POINTS.get(w.spend)
+                if B is None:
+                    B = _SPEND_POINTS[w.spend] = _decompress(w.spend)
             except Exception:
                 continue
+            for i, out_key in outs:
+                try:
+                    if _output_matches(out_key, deriv, B, i):
+                        return name, w.address
+                except Exception:
+                    continue
     return None
+
+
+def merge_mining_root(extra) -> bytes | None:
+    """The 32-byte commitment closing the first merge-mining tag (0x03), if any."""
+    b = bytes(extra or [])
+    i = 0
+    while i < len(b):
+        tag = b[i]
+        if tag == 0x00:
+            i += 1
+        elif tag == 0x01:
+            i += 33
+        elif tag in (0x02, 0x03):
+            if i + 1 >= len(b):
+                return None
+            size = b[i + 1]
+            data = b[i + 2:i + 2 + size]
+            if tag == 0x03:
+                return data[-32:] if len(data) >= 32 else None
+            i += 2 + size
+        elif tag == 0x04:
+            if i + 1 >= len(b):
+                return None
+            i += 2 + b[i + 1] * 32
+        else:
+            return None
+    return None
+
+
+def p2pool_proven(miner_tx: dict, coinbase_private_key: str | None, root_hash: str | None) -> bool:
+    """True if a coinbase was built by a public P2Pool sidechain.
+
+    P2Pool derives each coinbase's transaction key from public sidechain data,
+    and its observers publish that private key r. r*G must equal the public key
+    R written in the block on chain, which only the coinbase's builder could
+    know, and the block's merge-mining tag must commit to the same sidechain
+    state. Both checks run against our own node's copy of the block: the
+    observer's word alone proves nothing.
+    """
+    if not coinbase_private_key or not root_hash:
+        return False
+    try:
+        r = int.from_bytes(bytes.fromhex(coinbase_private_key), "little")
+        R = tx_pubkey(miner_tx.get("extra") or [])
+        if not R or len(R) != 32 or r == 0:
+            return False
+        if _compress(_scalarmult(G, r)) != R:
+            return False
+        root = merge_mining_root(miner_tx.get("extra"))
+        return root is not None and root.hex() == root_hash.lower()
+    except Exception:
+        return False
+
+
+def extra_nonce(miner_tx: dict) -> bytes | None:
+    """The extra nonce (tx_extra tag 0x02) a pool writes into its coinbase."""
+    b = bytes(miner_tx.get("extra") or [])
+    i = 0
+    while i < len(b):
+        tag = b[i]
+        if tag == 0x00:
+            i += 1
+        elif tag == 0x01:
+            i += 33
+        elif tag in (0x02, 0x03):
+            if i + 1 >= len(b):
+                return None
+            size = b[i + 1]
+            if tag == 0x02:
+                return b[i + 2:i + 2 + size]
+            i += 2 + size
+        elif tag == 0x04:
+            if i + 1 >= len(b):
+                return None
+            i += 2 + b[i + 1] * 32
+        else:
+            return None
+    return None
+
+
+def extra_tags(miner_tx: dict) -> list[int]:
+    """The tag sequence of tx_extra, e.g. [1, 2] for pubkey then nonce."""
+    b = bytes(miner_tx.get("extra") or [])
+    out, i = [], 0
+    while i < len(b):
+        tag = b[i]
+        if tag == 0x00:
+            i += 1
+            continue
+        out.append(tag)
+        if tag == 0x01:
+            i += 33
+        elif tag in (0x02, 0x03):
+            if i + 1 >= len(b):
+                break
+            i += 2 + b[i + 1]
+        elif tag == 0x04:
+            if i + 1 >= len(b):
+                break
+            i += 2 + b[i + 1] * 32
+        else:
+            break
+    return out
+
+
+# Empreinte du coinbase de Kryptex depuis sa bascule logicielle du 20/08/2026 :
+# une sortie, extra = cle publique puis nonce de 8 octets, nonce commencant par
+# 0x32, deuxieme octet entre 0x64 et 0x8c, deux derniers octets a zero. Verifiee
+# contre les 309 blocs que Kryptex revendique et sur deux ans de chaine :
+# aucun bloc d'une autre pool ne la porte. Le format d'avant cette date avait
+# une fin aleatoire, trop proche d'autres mineurs pour etre attribue sans la
+# liste de Kryptex ; il n'est pas reconnu ici.
+KRYPTEX_FINGERPRINT_SINCE = 1787234400  # 2026-08-20 14:00 UTC
+
+
+def kryptex_fingerprint(miner_tx: dict, timestamp: int | None) -> bool:
+    if timestamp is None or timestamp < KRYPTEX_FINGERPRINT_SINCE:
+        return False
+    if len(miner_tx.get("vout") or []) != 1 or extra_tags(miner_tx) != [1, 2]:
+        return False
+    n = extra_nonce(miner_tx)
+    return (n is not None and len(n) == 8 and n[0] == 0x32 and 0x64 <= n[1] <= 0x8C
+            and n[6] == 0 and n[7] == 0)
+
+
+def nodejs_instance_id(miner_tx: dict) -> str | None:
+    """Server instance id that nodejs-pool writes in bytes 4-8 of its 17-byte nonce."""
+    n = extra_nonce(miner_tx)
+    if n is None or len(n) < 16:
+        return None
+    return n[4:8].hex()

@@ -21,7 +21,7 @@ jobs:
       matrix:
         include:
           - app: worker
-            imports: indexer, pool_proofs, pools, haveno, retro_pools
+            imports: indexer, pool_proofs, pools, haveno, attribution_audit, retro_attribution
           - app: api
             imports: main
           - app: mcp

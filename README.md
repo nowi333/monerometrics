@@ -322,14 +322,41 @@ makes fresh blocks look unattributed. Implemented from scratch in
 [`apps/worker/pool_proofs.py`](apps/worker/pool_proofs.py) (ed25519 point arithmetic, Keccak-256,
 Monero base58), about 33 ms per block.
 
-**2. Pool block lists, cross-referenced (`pool_api`).** Pools that publish no view key still publish
+A view key proves that an output pays the pool, which proves the pool *built the block* only when
+the pool takes the whole reward: a coinbase with a single output. Pools that pay their miners inside
+the coinbase are marked `coinbase_payouts` and may be proven by one output among several, but never
+in a P2Pool-shaped coinbase, where a large miner's payout is just one share of someone else's block
+(82 P2Pool blocks were once credited to ownblock.xyz that way).
+
+Qubic published one wallet per weekly epoch, from May 2025 to April 2026. Its 22 view keys are
+held with the time window in which each wallet mined, and each block records which wallet proved it
+(`blocks.proof_ref`). Where the keys come from: the first is in Qubic's own GitHub, the next fifteen
+match an independent transcription of Qubic's announcements, and all of them match
+blocks.p2pool.observer's list; every key is checked against its address at load
+(`a·G` must equal the address's public view key).
+
+**2. P2Pool sidechain proof, cryptographic (`sidechain_proof`).** P2Pool derives each coinbase's
+transaction key from public sidechain data, and its observers publish that private key `r`. A block
+is P2Pool's when `r·G` equals the public key `R` written in the block on chain (only the builder of
+the coinbase could know `r`) and the block's merge-mining tag commits to the same sidechain state
+(`root_hash`). Both checks run against our own node's copy of the block; the observer's word alone
+proves nothing, and material that does not match the block is ignored.
+
+**3. Pool block lists, cross-referenced (`pool_api`).** Pools that publish no view key still publish
 the blocks they found. Those lists are aggregated every ~2 minutes into an index
 `{block_hash → pool}` and matched **by block hash**, so the claim is anchored to a real block. The
 weakness is *latency*, not correctness: a pool slow to publish leaves its own recent blocks looking
 `unknown` until it catches up. A re-attribution pass on every cycle fixes those retroactively.
 
-**3. Coinbase heuristic, structural (`coinbase_heuristic`).** A coinbase paying many outputs at once
-is characteristic of P2Pool, which splits the reward on-chain. Last resort, labelled as a heuristic.
+**4. Coinbase fingerprint, audited (`coinbase_heuristic`).** Kryptex publishes only its last 100
+blocks. Since its software change of 20 August 2026 its coinbase carries a distinctive extra nonce
+(8 bytes, `0x32`, a second byte in `0x64..0x8c`, two zero bytes at the end), checked against every
+block Kryptex has listed and against two years of chain: no other pool's block carries it. It is
+used only for Kryptex blocks the list no longer shows, and an audit every six hours compares it
+with Kryptex's own list in both directions; one disagreement switches it off until a human checks.
+
+The number of outputs alone is no longer used: three P2Pool-shaped coinbases were built by no
+public sidechain.
 
 ### Guardrails
 
@@ -339,6 +366,18 @@ is characteristic of P2Pool, which splits the reward on-chain. Last resort, labe
 - **Unproven claims are flagged.** When a pool that publishes a view key lists a block that key does
   not prove, it is recorded as `pool_api_unproven` rather than shown with the same confidence.
 - **Proof outranks APIs** when both are available.
+- **Re-indexing never weakens evidence.** When a block is written again (a reorg, an orphan that
+  becomes canonical), the stored label is replaced only by stronger evidence, or equal evidence
+  naming the same pool, in the same statement as its proof reference.
+- **Every proof can be redone by anyone.** The block detail endpoint returns the view key and the
+  wallet that proved the block, or for P2Pool the coinbase private key `r` and the merge-mining root.
+- **Live re-attribution only upgrades.** A label is replaced only by stronger evidence, or equal
+  evidence naming the same pool. Removing a proof is a manual, verified operation
+  ([`retro_attribution.py`](apps/worker/retro_attribution.py): a dry run lists every change with its
+  proof; applying it re-verifies each proof against the node before writing).
+- **Audit every six hours** ([`attribution_audit.py`](apps/worker/attribution_audit.py)): fingerprint
+  against the pool's list, blocks claimed by two pools' lists, share of unattributed blocks. Results are stored in `attribution_audit` and alerted on; the audit never
+  rewrites an attribution itself.
 - **Source health is public** at [`/pools/sources`](https://api.monerometrics.net/pools/sources), so
   a silently failing source is visible instead of quietly inflating `unknown`.
 
@@ -351,10 +390,13 @@ is characteristic of P2Pool, which splits the reward on-chain. Last resort, labe
 | moneroocean.stream | `api.moneroocean.stream/pool/blocks` | `?limit=100` (pool cap) | ✅ |
 | xmrpool.eu | `web.xmrpool.eu:8119/get_blocks` | paginated by `?height=` | ✅ |
 | ownblock.xyz | no block API | view key only | ✅ |
-| p2pool (main / mini / nano) | `*.p2pool.observer/api/pool/blocks` | `?limit=` | · |
+| qubic | no block API | 22 epoch view keys (May 2025 to April 2026) | ✅ |
+| p2pool (main / mini / nano) | `*.p2pool.observer/api/found_blocks` | `?limit=`, with each coinbase's private key | sidechain proof |
 | nanopool.org | `api.nanopool.org/v1/xmr/pool/blocks/0/{n}` | path count (~4600) | · |
 | c3pool.com | `api.c3pool.org/pool/blocks` | `?limit=` (up to 10000) | · |
-| kryptex.com | `pool.kryptex.com/xmr/api/v1/pool/blocks` | paginated via `next` | · |
+| kryptex.com (PPS+) | `pool.kryptex.com/xmr/api/v1/pool/stats` | last 100 blocks, + audited fingerprint | · |
+| kryptex.com (solo) | `pool.kryptex.com/xmr/api/v1/pool/blocks` | paginated via `next` | · |
+| skypool.org | `api.skypool.xyz/pool/blocks` | `?limit=1000&page=` | · |
 | herominers.com | `monero.herominers.com/api/get_blocks` | paginated by `?height=` | · |
 | monerohash.com | `monerohash.com/api/get_blocks` | paginated by `?height=` | · |
 
@@ -367,7 +409,10 @@ About a fifth of blocks end up `unknown` (**21.9 % over the last 7 days**, again
 cryptographically** and the rest claimed by a pool API or inferred), and that number is reported
 as-is rather than smoothed over. The reasons are structural:
 
-- **Qubic publishes no block list and no view key**, nobody can attribute it.
+- **Qubic stopped publishing view keys** after April 2026, and publishes no block list.
+- **Pool history is only as deep as each pool's list.** nanopool before June 2026, c3pool and
+  moneroocean before autumn 2025, and Kryptex blocks before 20 August 2026 that its list no longer
+  shows (older format, too close to other miners' nonces) stay `unknown` rather than guessed.
 - **Solo miners** are invisible by design; that is the point of Monero.
 - **Some pools expose no working API** and publish no view key.
 - **Very recent blocks** may be genuinely unattributable for a few minutes, unless the pool provides

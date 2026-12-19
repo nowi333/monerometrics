@@ -6,6 +6,7 @@ import { usePolledData } from './usePolledData'
 
 const COLORS = {
   viewkey_proof: 'var(--color-success)',
+  sidechain_proof: 'var(--color-success)',
   pool_api: 'var(--color-info)',
   pool_api_unproven: 'var(--color-warn)',
   coinbase_heuristic: 'var(--color-purple)',

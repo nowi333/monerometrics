@@ -525,17 +525,26 @@ async def block_detail(block_hash: str):
     pool_obj = get_pool()
     async with pool_obj.acquire() as conn:
         row = await conn.fetchrow(
-            'SELECT miner_pool, pool_source FROM blocks WHERE hash = $1', block_hash)
+            'SELECT miner_pool, pool_source, proof_ref FROM blocks WHERE hash = $1', block_hash)
 
     miner_pool = row['miner_pool'] if row else None
     pool_source = row['pool_source'] if row else None
 
     proof_address = proof_viewkey = None
     if pool_source == 'viewkey_proof' and miner_pool:
-        entry = _POOL_PROOFS.get(miner_pool)
-        if entry:
-            proof_address = entry.get('address')
-            proof_viewkey = entry.get('viewkey')
+        entry = _POOL_PROOFS.get(miner_pool) or {}
+        wallets = entry.get('wallets') or ([entry] if entry.get('address') else [])
+        # Un pool qui change de wallet (Qubic, a chaque epoque) : le worker a
+        # enregistre lequel prouve ce bloc. Sans cette trace, pas de preuve
+        # affichee plutot qu'une cle qui ne verifierait rien.
+        ref = row['proof_ref']
+        match = [w for w in wallets if w.get('address') == ref] if ref else (wallets if len(wallets) == 1 else [])
+        if match:
+            proof_address = match[0].get('address')
+            proof_viewkey = match[0].get('viewkey')
+    proof_tx_key = proof_root_hash = None
+    if pool_source == 'sidechain_proof' and row and row['proof_ref'] and ':' in row['proof_ref']:
+        proof_tx_key, proof_root_hash = row['proof_ref'].split(':', 1)
 
     reward = header.get('reward')
     return BlockDetailResponse(
@@ -557,6 +566,8 @@ async def block_detail(block_hash: str):
         pool_source=pool_source,
         proof_address=proof_address,
         proof_viewkey=proof_viewkey,
+        proof_tx_key=proof_tx_key,
+        proof_root_hash=proof_root_hash,
     )
 
 
@@ -703,7 +714,9 @@ async def chain_provenance(window: str=Query('24h', pattern='^(1h|6h|24h|48h|7d)
 
     total = sum(r['block_count'] for r in rows) or 0
     counts = {r['source']: r['block_count'] for r in rows}
-    proven = counts.get('viewkey_proof', 0)
+    # Prouve = verifie cryptographiquement sur notre noeud : cle de vue du
+    # pool, ou cle de coinbase publiee par la sidechain P2Pool.
+    proven = counts.get('viewkey_proof', 0) + counts.get('sidechain_proof', 0)
     unproven = counts.get('pool_api_unproven', 0)
     unattributed = counts.get('none', 0)
 

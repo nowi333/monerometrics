@@ -15,6 +15,7 @@ from prometheus_client import start_http_server, Counter, Gauge
 import pools
 import pool_proofs
 import alerts
+import attribution_audit
 import research
 import review
 MONEROD_URL = os.getenv('MONEROD_URL', 'http://monerod:18081')
@@ -42,7 +43,6 @@ HEARTBEAT_FILE = os.getenv('HEARTBEAT_FILE', '/tmp/worker-heartbeat')
 # minees, rien dans la chaine ne dit combien etaient en attente hier. Ces
 # instantanes sont la seule trace qui existera jamais, et ils coutent 66 Mo par
 # an. Les effacer au bout de trois mois etait une economie de bout de chandelle.
-P2POOL_MIN_OUTPUTS = int(os.getenv('P2POOL_MIN_OUTPUTS', '8'))
 MEMPOOL_RETENTION_DAYS = int(os.getenv('MEMPOOL_RETENTION_DAYS', '1825'))
 MEMPOOL_PRUNE_INTERVAL = int(os.getenv('MEMPOOL_PRUNE_INTERVAL', '3600'))
 PRICE_INTERVAL = int(os.getenv('PRICE_INTERVAL', '600'))
@@ -116,34 +116,62 @@ def _miner_tx(block: dict):
 
 def detect_pool(block: dict) -> tuple[str, str | None]:
     """Return (pool, source). Source records how the pool was established."""
+    pool, source, _ref = detect_pool_full(block)
+    return pool, source
+
+
+def detect_pool_full(block: dict) -> tuple[str, str | None, str | None]:
+    """Return (pool, source, proof reference).
+
+    Evidence is taken strongest first, and only what our own node's copy of the
+    block confirms counts as proof:
+      1. sidechain_proof: P2Pool's published coinbase key and merge-mining root
+         match the block (pool_proofs.p2pool_proven);
+      2. viewkey_proof: a published view key proves the pool took the reward;
+      3. pool_api: a pool lists the block, nothing on chain contradicts it;
+      4. coinbase_heuristic: a coinbase fingerprint verified against the pool's
+         own list (Kryptex), switched off by the daily audit at the first
+         disagreement.
+    """
     mt = _miner_tx(block)
-    block_hash = ((block.get('block_header') or {}).get('hash') or '').lower()
+    header = block.get('block_header') or {}
+    block_hash = (header.get('hash') or '').lower()
+    ts = header.get('timestamp')
     claimed = _pool_index.get(block_hash) if block_hash else None
 
+    if mt and block_hash in pools.P2POOL_PROOFS:
+        key, root = pools.P2POOL_PROOFS[block_hash]
+        if pool_proofs.p2pool_proven(mt, key, root):
+            if claimed and claimed != 'p2pool':
+                M_CONFLICTS.inc()
+                log.warning(f'attribution conflict at {block_hash[:12]}: P2Pool sidechain proves it, {claimed} API claims it')
+            # La cle et la racine publiees suffisent a quiconque pour refaire
+            # la preuve contre le bloc : on les garde avec lui.
+            return 'p2pool', 'sidechain_proof', f'{key}:{root}'
+        log.warning(f'P2Pool proof material for {block_hash[:12]} does not match the block on our node')
+
     if mt:
-        proven = pool_proofs.identify(mt)
+        proven = pool_proofs.identify_proof(mt, ts)
         if proven:
-            if claimed and claimed != proven:
+            name, address = proven
+            if claimed and claimed != name:
                 M_CONFLICTS.inc()
                 log.warning(f'attribution conflict at {block_hash[:12]}: '
-                            f'proof says {proven}, {claimed} API claims it')
-            return proven, 'viewkey_proof'
+                            f'proof says {name}, {claimed} API claims it')
+            return name, 'viewkey_proof', address
 
     if claimed:
-        if mt and claimed in pool_proofs.provable_pools():
+        if mt and (claimed in pool_proofs.provable_pools() or claimed == 'p2pool'):
             M_UNPROVEN.inc()
             log.warning(f'unproven claim at {block_hash[:12]}: {claimed} lists it '
-                        f'but its published view key does not prove it')
-            return claimed, 'pool_api_unproven'
-        return claimed, 'pool_api'
+                        f'but its published proof material does not prove it')
+            return claimed, 'pool_api_unproven', None
+        return claimed, 'pool_api', None
 
-    # P2Pool paie chaque detenteur de part directement dans la coinbase : des
-    # dizaines de sorties. Deux ou trois sorties restent courantes ailleurs
-    # (solo, pools a sortie de change), d'ou un seuil bien au-dessus.
-    if mt and len(mt.get('vout') or []) >= P2POOL_MIN_OUTPUTS:
-        return 'p2pool', 'coinbase_heuristic'
+    if mt and attribution_audit.fingerprint_enabled('kryptex.com') and pool_proofs.kryptex_fingerprint(mt, ts):
+        return 'kryptex.com', 'coinbase_heuristic', None
 
-    return 'unknown', None
+    return 'unknown', None, None
 
 def maybe_refresh_pool_index(client: httpx.Client) -> None:
     global _pool_index, _pool_index_last_refresh, _pool_index_last_full
@@ -190,6 +218,9 @@ def persist_pool_sources(conn: psycopg.Connection) -> None:
             # l'horodatage du bloc mesure le retard de declaration du pool, a la
             # granularite de notre propre cadence de releve.
             cur.execute('ALTER TABLE blocks ADD COLUMN IF NOT EXISTS pool_attributed_at TIMESTAMPTZ')
+            # Wallet dont la cle de vue a prouve le bloc : Qubic en change a
+            # chaque epoque, l'API doit pouvoir montrer la bonne preuve.
+            cur.execute('ALTER TABLE blocks ADD COLUMN IF NOT EXISTS proof_ref TEXT')
             cur.execute('\n                CREATE TABLE IF NOT EXISTS pool_sources (\n                    pool        TEXT PRIMARY KEY,\n                    url         TEXT NOT NULL,\n                    ok          BOOLEAN NOT NULL,\n                    blocks      INTEGER NOT NULL,\n                    checked_at  TIMESTAMPTZ NOT NULL\n                )\n            ')
             _pool_sources_table_ready = True
         for name, st in pools.LAST_STATUS.items():
@@ -197,7 +228,7 @@ def persist_pool_sources(conn: psycopg.Connection) -> None:
     conn.commit()
 
 PROOF_BATCH = int(os.getenv('PROOF_BATCH', '60'))
-_proof_tried: set[str] = set()
+_proof_tried: dict[str, tuple] = {}
 
 
 def verify_proof_keys(client: httpx.Client) -> None:
@@ -236,51 +267,70 @@ def verify_proof_keys(client: httpx.Client) -> None:
                  + (f', {len(bad)} REJECTED {bad}' if bad else ''))
 
 
+# Une preuve n'est jamais retiree par la re-attribution : un retrait ne se
+# fait qu'a la main, apres verification.
+_RANK = {None: 0, 'coinbase_heuristic': 1, 'pool_api_unproven': 1, 'pool_api': 2,
+         'viewkey_proof': 3, 'sidechain_proof': 3}
+
+
 def reattribute_recent_unknown(client: httpx.Client, conn: psycopg.Connection,
                                tip: int, depth: int=1000) -> None:
-    """Re-check recent unknown blocks: pool APIs catch up over time, and blocks
-    indexed before view-key proofs existed have never been proven."""
+    """Re-check recent blocks whose attribution can still improve.
+
+    Pool lists catch up over time, and P2Pool proof material arrives with the
+    observers' lists. A block is refetched from our node when a list names it,
+    or once per worker run otherwise. A result replaces the stored one only if
+    its evidence is stronger, or equally strong and naming the same pool.
+    """
     with conn.cursor() as cur:
-        cur.execute("\n            SELECT height, hash FROM blocks\n            WHERE is_canonical = true\n              AND (miner_pool IS NULL OR miner_pool = 'unknown' OR pool_source IS NULL\n                   OR pool_source = 'coinbase_heuristic')\n              AND height >= %s\n            ORDER BY height DESC\n            ", (tip - depth,))
+        cur.execute("""
+            SELECT height, hash, COALESCE(miner_pool, 'unknown'), pool_source FROM blocks
+            WHERE is_canonical = true
+              AND (pool_source IS NULL OR pool_source IN ('pool_api_unproven', 'coinbase_heuristic', 'pool_api'))
+              AND height >= %s
+            ORDER BY height DESC
+            """, (tip - depth,))
         rows = cur.fetchall()
 
-        todo = [(height, h) for height, h in rows]
-
-    by_proof = 0
-    proven = set()
-    # Un bloc deja passe au crible des cles de vue n'a pas a etre retelecharge a
-    # chaque tour : les cles ne changent qu'au redemarrage.
-    untried = [(height, h) for height, h in todo if h not in _proof_tried]
-    for height, h in untried[:PROOF_BATCH]:
+    changed = 0
+    fetched = 0
+    for height, h, cur_pool, cur_source in rows:
+        h = (h or '').lower()
+        if cur_source == 'pool_api' and h not in pools.P2POOL_PROOFS:
+            # Deja revendique : seule une preuve P2Pool peut encore l'ameliorer,
+            # les cles de vue ayant ete essayees a l'indexation.
+            continue
+        # Ce que les listes disent du bloc : on ne le relit que si cela a change
+        # depuis le dernier essai, ou jamais essaye.
+        state = (_pool_index.get(h), pools.P2POOL_PROOFS.get(h))
+        if _proof_tried.get(h, ...) == state:
+            continue
+        if fetched >= PROOF_BATCH:
+            break
         try:
-            mt = _miner_tx(get_block_by_height(client, height))
-            pool = pool_proofs.identify(mt) if mt else None
+            block = get_block_by_height(client, height)
         except Exception:
             continue
-        _proof_tried.add(h)
-        if pool:
-            with conn.cursor() as cur:
-                cur.execute('UPDATE blocks SET miner_pool = %s, pool_source = %s WHERE hash = %s', (pool, 'viewkey_proof', h))
-            proven.add(h)
-            by_proof += 1
-    if by_proof:
-        conn.commit()
+        fetched += 1
+        _proof_tried[h] = state
+        pool, source, ref = detect_pool_full(block)
+        if source is None or (pool, source) == (cur_pool, cur_source):
+            continue
+        if _RANK[source] < _RANK.get(cur_source, 0):
+            continue
+        if _RANK[source] == _RANK.get(cur_source, 0) and pool != cur_pool:
+            log.warning(f'block {h[:12]}: {cur_source} says {cur_pool}, {source} says {pool}; left as is')
+            continue
+        with conn.cursor() as cur:
+            cur.execute('UPDATE blocks SET miner_pool = %s, pool_source = %s, proof_ref = %s, '
+                        'pool_attributed_at = COALESCE(pool_attributed_at, now()) WHERE hash = %s',
+                        (pool, source, ref, h))
+        changed += 1
+    conn.commit()
     if len(_proof_tried) > 5000:
         _proof_tried.clear()
-
-    by_api = 0
-    with conn.cursor() as cur:
-        for _height, h in todo:
-            if h in proven:
-                continue
-            pool = _pool_index.get((h or '').lower()) if _pool_index else None
-            if pool:
-                cur.execute('UPDATE blocks SET miner_pool = %s, pool_source = %s, pool_attributed_at = COALESCE(pool_attributed_at, now()) WHERE hash = %s', (pool, 'pool_api', h))
-                by_api += 1
-    conn.commit()
-
-    if by_api or by_proof:
-        log.info(f'Re-attributed {by_api} block(s) via pool API, {by_proof} via view-key proof')
+    if changed:
+        log.info(f'Re-attributed {changed} block(s)')
 
 def get_info(client: httpx.Client) -> dict:
     r = client.get(f'{MONEROD_URL}/get_info', timeout=10)
@@ -383,12 +433,27 @@ def _difficulty_of(header: dict) -> int:
     return int(header.get('difficulty', 0) or 0)
 
 def _insert_canonical(conn: psycopg.Connection, header: dict, pool: str,
-                      source: str | None = None, mm: int | None = None) -> None:
-    _insert_block(conn, header, pool, source, mm, canonical=True)
+                      source: str | None = None, mm: int | None = None, ref: str | None = None) -> None:
+    _insert_block(conn, header, pool, source, mm, canonical=True, ref=ref)
+
+
+def _rank_sql(col: str) -> str:
+    """Force d'une preuve en SQL, alignee sur _RANK."""
+    cases = ' '.join(f"WHEN '{s}' THEN {r}" for s, r in _RANK.items() if s)
+    return f'(CASE {col} {cases} ELSE 0 END)'
+
+
+# Une ligne deja en base n'est remplacee que par une preuve plus forte, ou
+# aussi forte et nommant le meme pool : reindexer un bloc (reorg, orphelin
+# redevenu canonique) ne doit jamais affaiblir ce qu'une preuve a etabli.
+_NEW_WINS = (f"({_rank_sql('EXCLUDED.pool_source')} > {_rank_sql('blocks.pool_source')} OR "
+             f"({_rank_sql('EXCLUDED.pool_source')} = {_rank_sql('blocks.pool_source')} "
+             f"AND EXCLUDED.miner_pool IS NOT DISTINCT FROM blocks.miner_pool))")
 
 
 def _insert_block(conn: psycopg.Connection, header: dict, pool: str,
-                  source: str | None = None, mm: int | None = None, canonical: bool = True) -> None:
+                  source: str | None = None, mm: int | None = None, canonical: bool = True,
+                  ref: str | None = None) -> None:
     reward = Decimal(int(header.get('reward', 0))) / ATOMIC_UNITS
     if not canonical:
         # Un bloc alternatif deja connu garde son etat : s'il est canonique pour
@@ -398,21 +463,35 @@ def _insert_block(conn: psycopg.Connection, header: dict, pool: str,
                 INSERT INTO blocks (
                     hash, height, prev_hash, timestamp_unix, timestamp_human,
                     difficulty, tx_count, size_bytes, miner_address, miner_pool,
-                    pool_source, merge_mining, reward_xmr, is_canonical
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, FALSE)
+                    pool_source, merge_mining, reward_xmr, is_canonical, proof_ref
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, FALSE, %s)
                 ON CONFLICT (hash) DO NOTHING
                 ''', (header['hash'], header['height'], header.get('prev_hash', ''), header['timestamp'],
                       datetime.fromtimestamp(header['timestamp'], tz=timezone.utc), _difficulty_of(header),
-                      header.get('num_txes', 0), header.get('block_size', 0), None, pool, source, mm, reward))
+                      header.get('num_txes', 0), header.get('block_size', 0), None, pool, source, mm, reward, ref))
         return
     with conn.cursor() as cur:
-        cur.execute('\n            INSERT INTO blocks (\n                hash, height, prev_hash, timestamp_unix, timestamp_human,\n                difficulty, tx_count, size_bytes, miner_address, miner_pool,\n                pool_source, merge_mining, reward_xmr, is_canonical\n            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, TRUE)\n            ON CONFLICT (hash) DO UPDATE SET\n                is_canonical = TRUE,\n                miner_pool = CASE WHEN EXCLUDED.pool_source IS NOT NULL OR blocks.pool_source IS NULL\n                                  THEN EXCLUDED.miner_pool ELSE blocks.miner_pool END,\n                pool_source = COALESCE(EXCLUDED.pool_source, blocks.pool_source),\n                merge_mining = COALESCE(EXCLUDED.merge_mining, blocks.merge_mining)\n            ', (header['hash'], header['height'], header.get('prev_hash', ''), header['timestamp'], datetime.fromtimestamp(header['timestamp'], tz=timezone.utc), _difficulty_of(header), header.get('num_txes', 0), header.get('block_size', 0), None, pool, source, mm, reward))
+        cur.execute(f'''
+            INSERT INTO blocks (
+                hash, height, prev_hash, timestamp_unix, timestamp_human,
+                difficulty, tx_count, size_bytes, miner_address, miner_pool,
+                pool_source, merge_mining, reward_xmr, is_canonical, proof_ref
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, TRUE, %s)
+            ON CONFLICT (hash) DO UPDATE SET
+                is_canonical = TRUE,
+                miner_pool = CASE WHEN {_NEW_WINS} THEN EXCLUDED.miner_pool ELSE blocks.miner_pool END,
+                pool_source = CASE WHEN {_NEW_WINS} THEN EXCLUDED.pool_source ELSE blocks.pool_source END,
+                proof_ref = CASE WHEN {_NEW_WINS} THEN EXCLUDED.proof_ref ELSE blocks.proof_ref END,
+                merge_mining = COALESCE(EXCLUDED.merge_mining, blocks.merge_mining)
+            ''', (header['hash'], header['height'], header.get('prev_hash', ''), header['timestamp'],
+                  datetime.fromtimestamp(header['timestamp'], tz=timezone.utc), _difficulty_of(header),
+                  header.get('num_txes', 0), header.get('block_size', 0), None, pool, source, mm, reward, ref))
 
 def upsert_canonical_block(conn: psycopg.Connection, block: dict) -> None:
-    pool, source = detect_pool(block)
+    pool, source, ref = detect_pool_full(block)
     mt = _miner_tx(block)
     mm = pool_proofs.merge_mining_chains(mt.get('extra')) if mt else None
-    _insert_canonical(conn, block['block_header'], pool, source, mm)
+    _insert_canonical(conn, block['block_header'], pool, source, mm, ref)
 
 def upsert_canonical_header(conn: psycopg.Connection, header: dict) -> None:
     pool = _pool_index.get((header.get('hash') or '').lower())
@@ -557,10 +636,10 @@ def record_alternate_blocks(client: httpx.Client, conn: psycopg.Connection) -> i
         block = res.get('result')
         if not block:
             continue
-        pool, source = detect_pool(block)
+        pool, source, ref = detect_pool_full(block)
         mt = _miner_tx(block)
         mm = pool_proofs.merge_mining_chains(mt.get('extra')) if mt else None
-        _insert_block(conn, block['block_header'], pool, source, mm, canonical=False)
+        _insert_block(conn, block['block_header'], pool, source, mm, canonical=False, ref=ref)
         _alt_seen.add(h)
         written += 1
     if written:
@@ -823,6 +902,11 @@ def index_loop() -> None:
     log.info(f'Starting worker · monerod={MONEROD_URL} · poll={POLL_INTERVAL}s · batch={MAX_BLOCKS_PER_BATCH} · window={CONFIRMATION_WINDOW}')
     log.info(f'Postgres credentials source: {_source}')
     wait_for_db()
+    # Une empreinte coupee par un audit precedent doit le rester des le
+    # premier bloc indexe, avant le premier audit de cette execution.
+    with psycopg.connect(DATABASE_URL) as conn:
+        attribution_audit.ensure_tables(conn)
+        attribution_audit.load_guards(conn)
     with httpx.Client() as http_client:
         maybe_refresh_pool_index(http_client)
         verify_proof_keys(http_client)
@@ -867,6 +951,13 @@ def index_loop() -> None:
                         conn.rollback()
                         log.warning(f'alternative chains read failed: {e}')
                     reattribute_recent_unknown(http_client, conn, top)
+                    try:
+                        attribution_audit.maybe_run(
+                            conn, _pool_index,
+                            lambda h: _miner_tx(get_block_by_height(http_client, h)))
+                    except Exception as e:
+                        conn.rollback()
+                        log.warning(f'attribution audit failed: {e}')
                     last = get_last_indexed_height(conn)
                     M_LAST_INDEXED.set(last)
                     M_LAG.set(max(0, top - last))

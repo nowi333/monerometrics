@@ -6,6 +6,9 @@ import { poolColor } from './poolColors'
 import { useModalDismiss } from './useModalDismiss'
 import InfoTooltip from './InfoTooltip'
 
+// Attributions verifiees cryptographiquement contre le bloc lui-meme.
+const PROVEN = new Set(['viewkey_proof', 'sidechain_proof'])
+
 const EXPLORERS = [
   { name: 'xmrchain.net', url: (b, orphan) => `https://xmrchain.net/block/${orphan ? b.height : b.hash}` },
   { name: 'blockchair.com', url: (b) => `https://blockchair.com/monero/block/${b.height}` },
@@ -119,9 +122,9 @@ export default function BlockDetailModal({ selected, onClose }) {
                   className="text-xs px-1.5 py-0.5 rounded border"
                   title={t('block.source.' + src + 'Help')}
                   style={{
-                    color: src === 'viewkey_proof' ? 'var(--color-success)' : 'var(--color-dim)',
-                    borderColor: src === 'viewkey_proof' ? 'var(--color-success-border)' : 'var(--color-border)',
-                    background: src === 'viewkey_proof' ? 'var(--color-success-bg)' : 'transparent',
+                    color: PROVEN.has(src) ? 'var(--color-success)' : 'var(--color-dim)',
+                    borderColor: PROVEN.has(src) ? 'var(--color-success-border)' : 'var(--color-border)',
+                    background: PROVEN.has(src) ? 'var(--color-success-bg)' : 'transparent',
                   }}
                 >
                   {t('block.source.' + src)}

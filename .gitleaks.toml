@@ -4,4 +4,6 @@ useDefault = true
 [[rules]]
 id = "generic-api-key"
 [rules.allowlist]
-paths = ['''apps/(worker|api)/pool_proofs\.json''']
+# Donnees publiques de la chaine : cles de vue publiees par les pools, et
+# coinbases reels (cles publiques de sortie) servant de fixtures de test.
+paths = ['''apps/(worker|api)/pool_proofs\.json''', '''apps/worker/tests/fixtures/coinbases\.json''']

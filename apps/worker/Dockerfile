@@ -17,7 +17,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY --from=proto /out/ .
-COPY indexer.py alerts.py haveno.py haveno_node.py research.py review.py retro_pools.py pools.py pool_proofs.py pool_proofs.json .
+COPY indexer.py alerts.py attribution_audit.py retro_attribution.py haveno.py haveno_node.py research.py review.py pools.py pool_proofs.py pool_proofs.json .
 
 EXPOSE 9100
 

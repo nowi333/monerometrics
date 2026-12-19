@@ -13,12 +13,13 @@ import { useFullscreen } from './useFullscreen'
 
 const SOURCE_STROKE = {
   viewkey_proof: 'var(--color-success)',
+  sidechain_proof: 'var(--color-success)',
   pool_api: 'var(--color-info)',
   pool_api_unproven: 'var(--color-warn)',
   coinbase_heuristic: 'var(--color-purple)',
 }
 const sourceStroke = (src) => SOURCE_STROKE[src] || 'var(--color-dim)'
-const SOURCE_LEGEND = ['viewkey_proof', 'pool_api', 'pool_api_unproven', 'coinbase_heuristic', 'none']
+const SOURCE_LEGEND = ['viewkey_proof', 'sidechain_proof', 'pool_api', 'pool_api_unproven', 'coinbase_heuristic', 'none']
 
 const poolShortName = (pool) => (pool || 'unknown').replace(/\.(com|org|net|pro|eu|xyz|stream|io)$/, '')
 

@@ -264,8 +264,8 @@ async def llms():
     lines += [
         '',
         '## Notes for agents',
-        '- Attribution of a block to a mining pool is labelled by evidence: viewkey_proof, pool_api, coinbase_heuristic or none. Do not present a claimed attribution as proven.',
-        '- Full indexing coverage starts at height 3490000. Below it, only the canonical chain is known and pool attribution is mostly absent.',
+        '- Attribution of a block to a mining pool is labelled by evidence: viewkey_proof or sidechain_proof (cryptographic, verified against the block itself), pool_api (listed by the pool), pool_api_unproven, coinbase_heuristic or none. Do not present a claimed attribution as proven.',
+        '- Full indexing coverage (orphans, mempool) starts at height 3490000. Pool attribution was re-verified block by block from height 3300000; below it, only the canonical chain is known and pool attribution is mostly absent.',
         '- Reorg and orphan data only covers what this node observed live.',
         '',
         f'Source code: {REPO}',

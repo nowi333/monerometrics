@@ -228,6 +228,10 @@ class BlockDetailResponse(BaseModel):
     pool_source: Optional[str] = None
     proof_address: Optional[str] = None
     proof_viewkey: Optional[str] = None
+    # Preuve de sidechain P2Pool : cle privee r de la transaction coinbase et
+    # racine de merge-mining ; r*G doit egaler la cle publique du coinbase.
+    proof_tx_key: Optional[str] = None
+    proof_root_hash: Optional[str] = None
 
 
 class ProvenanceBucket(BaseModel):

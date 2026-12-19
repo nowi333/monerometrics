@@ -5,7 +5,8 @@
   },
   "ownblock.xyz": {
     "address": "42n8gMGBrgc5UzcDTvtXBtYFfxkUfBGzKN5cMLCPzNJPgLdtbXhDBr3NJCxK9NMHF3BwHfJERS6NsStdyPypxMms2SCPGqo",
-    "viewkey": "940d3bbd1f111924209a7e7ce85b37b4b66bf40afa86e8940e19b25a87aaa709"
+    "viewkey": "940d3bbd1f111924209a7e7ce85b37b4b66bf40afa86e8940e19b25a87aaa709",
+    "coinbase_payouts": true
   },
   "xmrpool.eu": {
     "address": "42j5RuCKprvdFuttzfoowP39GnVud3rAY8K5n1F4rzpwNugfuMqbi6VgFMmpCgsuX7EZ3NVKDPPXwWidiqNJDVs6J7TuA3g",
@@ -18,5 +19,141 @@
   "supportxmr.com": {
     "address": "467Z6kX12fcVDh3SxW32jF9f144Mh5pKE8ccedhTFSSXDHxWR7HxBnxaVzMbPwwv5fNF5LzWNmoSRVVdij4qukNFPyWbxbR",
     "viewkey": "a07967443dd18cdf991cafd8d6dfb0d5f35cd7da7d31d577f778ed3b2b2e9d08"
+  },
+  "qubic": {
+    "wallets": [
+      {
+        "address": "47hhGMKbWpKfxDiqcejWGicVvQHEYd45AEaUyKVjcZywL8c8mtjN3oACGfdrsLrPGP2r49gvTBnBiTVQcEkfBNFEKCDy7ME",
+        "viewkey": "577fd4a7278f55d2a9230d32823b81497b2e854d4a8702b1256a17cda42a760d",
+        "from": 1747080287,
+        "until": 1754720000
+      },
+      {
+        "address": "43oMtdwB5aaCuM9vVaiY6u7XgxCGLwA563C7b5V3oSTSjDdhiBkWeGxeZZSuD4wAydMzbvNWrF9iRGmwoMnhYnMTMcZjBrv",
+        "viewkey": "e935552c5665117a6ecc9fbbfd4156595c75774014606130a01003720e063201",
+        "from": 1753027716,
+        "until": 1755315923
+      },
+      {
+        "address": "49upGQgCYzxMKfBU9hYe8QH3fQQMSdReiAJx3vo9bq6K4YegbgP39rVKNNGh9tA3VobYMkyGxvDc1J9FnVFw8f4UT7BsDhf",
+        "viewkey": "0b21ef509769c6d95899cca7ccd86b89333ca4ce0dfa3fd5aa304059aed0f903",
+        "from": 1753629051,
+        "until": 1755895452
+      },
+      {
+        "address": "4AqzG7scWP19yNsFuJNpQ2CNF7LGxJNtJaEennAA48KbLX6a7PTazW4c3FTwBPfjJ4TFq3xpZhvGvgygyVCtuXxSLWrAk3S",
+        "viewkey": "05ada241eea8b262241762cb6be291be3aaf1237560a0ddd1fd4ea5cf502120f",
+        "from": 1754265120,
+        "until": 1756536435
+      },
+      {
+        "address": "45hzuq7TBR3J89EXkAmZuqYDGbpdCxf5qXU2dMYb5jorR2JuS7V4T9XhuMAGwF7CG895Suf6XR4PUWbLUhB5UnzcS3d6MDy",
+        "viewkey": "9267d1762b0f3262029be73e30f5158159c2f38e86b9d745231e57141afccd0a",
+        "from": 1754835193,
+        "until": 1757186861
+      },
+      {
+        "address": "49heVqhSznN9eoatkooNJLHHsRV6XiitDeW4J92cgney8BFfuacZGmzSA3fRKEHooC7X9xzCP9VXN6uK7XrpoXF35FXfQCP",
+        "viewkey": "d761a707408f9693f9a453501dc04df6c92b82309a90f23884564dabfed70106",
+        "from": 1755518421,
+        "until": 1757732618
+      },
+      {
+        "address": "42Vt47oLyRT7C1Ch3BbapKFZgs5Hip5m3RrRVT2dbjDT8NWs76gc77NgfZvzXpZnPYGgVZFf79T5TSKWSjFxYWk4A77WGa6",
+        "viewkey": "91c313b9cb0cc45e03e2f6f97e9d61566f8d0636b4bb3bf59c59022972caad09",
+        "from": 1756142178,
+        "until": 1758336244
+      },
+      {
+        "address": "47GwPhLcnWshcbekVshrzxJZwXXfDRUrjb7T6CfR1HaaiokeBxwAsQnFp779bF6rW43giviWwYbsoT1KehsGnP5L7v1vuF6",
+        "viewkey": "c9f5d5027465f4ff51538210e4fa110756e956c064897f969c4a60863e227f0c",
+        "from": 1756644006,
+        "until": 1758971581
+      },
+      {
+        "address": "44UsmtpAE5GC8U8vnLp7FqUfAYkWL5YYZJLNFdQrb46ePGpSH58ydJ2QtfmEgR834AQphJYwsLVnJRrE1uFhT38bQnTebXm",
+        "viewkey": "a5e32d32ea8d1aac9ed47b7679ecf2cc4884dc5b388d9b539fede7ae5389f603",
+        "from": 1757275158,
+        "until": 1759565766
+      },
+      {
+        "address": "42sk9bcpJeVQRkZvZu6bidP2WJ6w6QR15cEEcBBAJHhJ4sA1aviq2NDK6JLHSneTxCLWpQkoHBiDN7hPiMiH5WWaS1VyM9T",
+        "viewkey": "5b78ba1a936efe94acb8e13fce72ee3581267ef668a9c0f8967883ab12394602",
+        "from": 1757868735,
+        "until": 1760086015
+      },
+      {
+        "address": "48PSv1UrxcrQY6m1ZaDMXSMt38kEvZNhjWNgiSmJoUL7BFjm5A4XkiBKt2ApF5ydqsDtaMfZK8WBT7PtabvKGMfZUdZqjUe",
+        "viewkey": "1fbd6085b25183aadd0c241e94adb4379bfb145cd51b968c7bf068d171275902",
+        "from": 1758503582,
+        "until": 1760787998
+      },
+      {
+        "address": "48BZD46hnvGJmh5kn4py9oEupM8uL3ZobK59GDMWkZBdHyB2ALiSD6rGa2u9inZgMtegfKciaanDYNDFEw8oGHKmAcYEQTo",
+        "viewkey": "938e19ee3f4fc0c2515d5b1dc509d2f450f7e6d27a06d3197db761a4e8405809",
+        "from": 1759070507,
+        "until": 1760962745
+      },
+      {
+        "address": "42y5h2KPKhKTW82xqf7XHMFUz32Hs8ubgCowd8Q4y5RY8XqvNCEFzX2cCexyfsLtdD1BjT5mRMDHiBrC1t8CaT1RDeDsMrg",
+        "viewkey": "173ad08b17faf1a672ee8314c79e4d2e931ed85210c925d722cb400a2c7c3405",
+        "from": 1759297889,
+        "until": 1761394597
+      },
+      {
+        "address": "45w3hfgjzJjHiDSsVKx4nKdHawTGrWZr4WPT5LL4qeNx4fyyRQ73cNiLGGrrJ5pDjP8LHeDJfTMCs1UN7eBpWTPy1YX7YCV",
+        "viewkey": "726d15c6d9963e41965d87e311f1e51ff5722badfa824336e893fb01a11acb00",
+        "from": 1759695145,
+        "until": 1761944668
+      },
+      {
+        "address": "48CzXZX9YkcTTKAP8qc2cMfFiXpLQpxDDVEDNn5mTrF5aX9thAY7eqfUzJkwqkXtaZhb7Ggv9rjCJYeYRrZfHKPJF2BbDtx",
+        "viewkey": "7b8f7098b538d92756b0f5e81f2677caec13f9d02ec71ab4feec06ca642da90e",
+        "from": 1760364115,
+        "until": 1762604371
+      },
+      {
+        "address": "4A6mfADoDhNEAodQChmXRTSgsK4gheMna73TebsmKw4rRggore7U1p8No32pJytUPTfoS5xk11aDh93BzgqZphbkUykELdm",
+        "viewkey": "d696c09c6a95b91fbf709711f027797c9bcee4a3d73d86e0361e95126655fe0e",
+        "from": 1760894410,
+        "until": 1763182426
+      },
+      {
+        "address": "47BFcxYCcice4p4Jkbz9RcXysoWgoUuwBCF5zswMVaRBdXLS4BifVdQXAcCCrSFpeTDDmvEbrbPJvJ9nGMUQaXB9FohGNma",
+        "viewkey": "c5adc1788672fd7d9385bda8d622c75bb726c354888c99a08f29a3a1b7e69d05",
+        "from": 1761646162,
+        "until": 1763980015
+      },
+      {
+        "address": "48mPp28eL1NdkkEiqLoj7h5591EL1ESDBg5RPxcxNLW3g73jAYEXPppKJE9MtiFq5Ah8Sbgn1GnkXH1zTMdikHeqEjrookj",
+        "viewkey": "2c78d90a21d6ed702536d95166a3815f94a71b4567b8ce08c24f4d792bc34c07",
+        "from": 1762298508,
+        "until": 1764327089
+      },
+      {
+        "address": "48a2ZL6WqxQ797PETAEKm8jBJA84VJgsn65ZfP65E2EAAh5cQrpPagehDjLDoZE2wyKHskTMxaJe5KjmNDm131eiDZEnsV4",
+        "viewkey": "a77a3ae3b5f64491e339532a92b8d935cfffc31f6fb4bb2db3d1bf2a45ca9508",
+        "from": 1762855836,
+        "until": 1765460576
+      },
+      {
+        "address": "458A7XQt5HB11x8QSeSFWCRN6KeVeqjqkMizwdedephTHsFDjWRzps3FrukDZPpUwVCDAupHpkmJyEUzkRNPXS6EQcG2D2M",
+        "viewkey": "321322bfcd1b3a2105b049dc4d22cd7244a6ed85d4bf31845297af3adaa56104",
+        "from": 1764041286,
+        "until": 1766288566
+      },
+      {
+        "address": "42TxpzcSeLTCWCZHK1at19hbyfxatEAopLRidwNKHNGUKoza4EmXuAMXiXBAJo7NbtExhps3W8Dbg8VM44AanmNtNsCMb5t",
+        "viewkey": "eee494bdb5f27a46b4eef75638e6e2fa8ffa30d489b69ac1f6598caeff92de03",
+        "from": 1764669873,
+        "until": 1766895865
+      },
+      {
+        "address": "464BDeNUnZXJnBfbPF9WcGfsk3xVmZ3WKfPsC8rNJEApegGTN8gAneucL4KYxmHb3i9XMYjRLzH6jfS3aYmb1LPkUncn2SG",
+        "viewkey": "e860786167f4d7c97e4d3db8a1a2dee013d09e6b93623d7c4d2888c6a343c70d",
+        "from": 1765181055,
+        "until": 1779424471
+      }
+    ]
   }
 }

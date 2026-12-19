@@ -174,15 +174,15 @@ export default function Documentation() {
         <h2 className="text-lg font-medium mb-1" style={{ color: 'var(--color-text)' }}>{t('doc.sources.title')}</h2>
         <p className="text-sm mb-4 leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>{t('doc.sources.text')}</p>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-5">
-          {['viewkey_proof', 'pool_api', 'coinbase_heuristic'].map(m => (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-5">
+          {['viewkey_proof', 'sidechain_proof', 'pool_api', 'coinbase_heuristic'].map(m => (
             <div key={m} className="mm-node rounded border p-3">
               <div
                 className="text-xs inline-block px-1.5 py-0.5 rounded border mb-1.5"
                 style={{
-                  color: m === 'viewkey_proof' ? 'var(--color-success)' : 'var(--color-dim)',
-                  borderColor: m === 'viewkey_proof' ? 'var(--color-success-border)' : 'var(--color-border)',
-                  background: m === 'viewkey_proof' ? 'var(--color-success-bg)' : 'transparent',
+                  color: m.endsWith('_proof') ? 'var(--color-success)' : 'var(--color-dim)',
+                  borderColor: m.endsWith('_proof') ? 'var(--color-success-border)' : 'var(--color-border)',
+                  background: m.endsWith('_proof') ? 'var(--color-success-bg)' : 'transparent',
                 }}
               >
                 {t('block.source.' + m)}

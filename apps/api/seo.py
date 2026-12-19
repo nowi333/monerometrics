@@ -62,7 +62,10 @@ def _pool_link(pool: str | None) -> str:
 
 SOURCE_LABEL = {
     'viewkey_proof': 'proven by view key',
+    'sidechain_proof': 'proven by the P2Pool sidechain',
     'pool_api': 'listed by the pool',
+    'pool_api_unproven': 'listed but not proven',
+    'coinbase_heuristic': 'inferred from the coinbase',
     'coinbase_tag': 'inferred from coinbase',
 }
 

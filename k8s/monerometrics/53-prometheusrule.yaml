@@ -48,3 +48,30 @@ spec:
           for: 30m
           labels: {severity: warning}
           annotations: {summary: "A research paper has waited more than 6 hours to be read (API key, quota or refusals)"}
+        - alert: AttributionAuditDisagreement
+          expr: monerometrics_attribution_audit_failures{check="kryptex_fingerprint"} > 0
+          labels: {severity: critical}
+          annotations: {summary: "Kryptex fingerprint disagreed with Kryptex's own list on {{ $value }} block(s): check attribution_audit"}
+        - alert: PoolListsConflict
+          expr: monerometrics_attribution_audit_failures{check="list_conflicts"} > 0
+          for: 12h
+          labels: {severity: warning}
+          annotations: {summary: "{{ $value }} block(s) claimed by two pools' lists: one list is wrong, see attribution_audit"}
+        - alert: AttributionFingerprintDisabled
+          expr: monerometrics_fingerprint_enabled == 0
+          labels: {severity: warning}
+          annotations: {summary: "Coinbase fingerprint for {{ $labels.pool }} switched off after disagreeing with the pool's own list"}
+        - alert: AttributionAuditStalled
+          expr: time() - monerometrics_attribution_audit_last_unixtime > 43200
+          for: 30m
+          labels: {severity: warning}
+          annotations: {summary: "Pool attribution audit has not completed for 12 hours"}
+        - alert: UnattributedShareHigh
+          expr: monerometrics_unattributed_share_24h > 0.25
+          for: 2h
+          labels: {severity: warning}
+          annotations: {summary: "{{ $value | humanizePercentage }} of the last 24 h of blocks have no pool: a pool list may be down or a new pool has appeared"}
+        - alert: PoolListContradictsProof
+          expr: increase(monerometrics_attribution_conflicts_total[24h]) > 0
+          labels: {severity: warning}
+          annotations: {summary: "A pool's list claimed {{ $value }} block(s) that a cryptographic proof gives to another pool: the proof was kept, the list is wrong"}

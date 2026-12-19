@@ -131,8 +131,8 @@ Errors are JSON with a `detail` field. `400` for a range the endpoint refuses, `
 
 ## Reading the data
 
-- A block's pool is labelled by evidence: `viewkey_proof`, `pool_api`, `coinbase_heuristic` or none. A claimed attribution is not a proven one.
-- Full indexing coverage starts at height 3490000. Below it only the canonical chain is known and pool attribution is mostly absent.
+- A block's pool is labelled by evidence: `viewkey_proof` or `sidechain_proof` (cryptographic, verified against the block itself), `pool_api` (listed by the pool), `pool_api_unproven`, `coinbase_heuristic` or none. A claimed attribution is not a proven one.
+- Full indexing coverage (orphans, mempool) starts at height 3490000. Pool attribution was re-verified block by block from height 3300000; below it only the canonical chain is known and pool attribution is mostly absent.
 - Reorganizations and orphans only cover what this node observed live.
 
 ## Other interfaces

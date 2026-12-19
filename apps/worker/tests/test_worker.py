@@ -68,13 +68,15 @@ def test_full_refresh_resets_count(monkeypatch):
     assert pools.LAST_STATUS['supportxmr.com']['blocks'] == 1
 
 
-def test_few_outputs_are_not_p2pool(monkeypatch):
+def test_output_count_alone_is_not_p2pool(monkeypatch):
+    # Un coinbase a nombreuses sorties n'est pas une preuve de P2Pool : trois
+    # blocs de cette forme n'etaient sur aucune sidechain publique.
     monkeypatch.setattr(indexer, '_pool_index', {})
-    monkeypatch.setattr(indexer.pool_proofs, 'identify', lambda mt: None)
+    monkeypatch.setattr(indexer.pool_proofs, 'identify_proof', lambda mt, ts=None: None)
     block = {'block_header': {'hash': 'c' * 64}, 'json': '{"miner_tx": {"vout": [{}, {}, {}]}}'}
     assert indexer.detect_pool(block) == ('unknown', None)
     block['json'] = '{"miner_tx": {"vout": [' + ','.join(['{}'] * 20) + ']}}'
-    assert indexer.detect_pool(block) == ('p2pool', 'coinbase_heuristic')
+    assert indexer.detect_pool(block) == ('unknown', None)
 
 
 class _Resp:
@@ -131,7 +133,7 @@ def test_alternate_blocks_are_recorded_as_orphans(monkeypatch):
     monkeypatch.setattr(indexer, 'MONEROD_ADMIN_URL', 'http://monerod:18083')
     monkeypatch.setattr(indexer, '_alt_seen', set())
     monkeypatch.setattr(indexer, '_pool_index', {})
-    monkeypatch.setattr(indexer.pool_proofs, 'identify', lambda mt: None)
+    monkeypatch.setattr(indexer.pool_proofs, 'identify_proof', lambda mt, ts=None: None)
     conn = _Conn()
     assert indexer.record_alternate_blocks(_AltClient(), conn) == 1
     inserts = [p for sql, p in conn.log if 'INSERT INTO blocks' in sql]
