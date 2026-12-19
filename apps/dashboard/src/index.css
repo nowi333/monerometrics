@@ -154,7 +154,9 @@ button {
 }
 
 .mm-fade-in {
-  animation: mmFade .35s ease-out both;
+  /* backwards et non both : une animation qui reste « remplie » garde une
+     couche a part sous Safari, ce qui enfermait le plein ecran simule. */
+  animation: mmFade .35s ease-out backwards;
 }
 @media (prefers-reduced-motion: reduce) {
   .mm-fade-in { animation: none; }
@@ -409,10 +411,25 @@ button:not(:disabled),
 .mm-hit-y::after { inset: -12px 0; }
 
 /* Plein ecran simule (Safari iPhone, sans API Fullscreen) : voir useFullscreen. */
+/* Ancetres du panneau en plein ecran simule : rien ne doit y creer de couche
+   ou de repere qui retiendrait la position fixe (transform, filtre, opacite
+   animee, z-index). */
+.mm-fs-ancestor {
+  transform: none !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+  animation: none !important;
+  opacity: 1 !important;
+  z-index: auto !important;
+  contain: none !important;
+  will-change: auto !important;
+  isolation: auto !important;
+}
+html.mm-fs-open, html.mm-fs-open body { overflow: hidden !important; overscroll-behavior: none; }
 .mm-pseudo-fs {
   position: fixed !important;
   inset: 0 !important;
-  z-index: 60;
+  z-index: 100 !important;
   margin: 0 !important;
   border-radius: 0 !important;
   overflow-y: auto;

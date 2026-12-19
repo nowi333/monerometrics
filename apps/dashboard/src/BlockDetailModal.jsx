@@ -63,7 +63,7 @@ export default function BlockDetailModal({ selected, onClose }) {
     <div
       role="dialog" aria-modal="true" aria-labelledby="block-modal-title"
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-0 sm:p-4"
       style={{ background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(3px)', animation: 'mmFade 0.2s ease-out' }}
     >
       <div

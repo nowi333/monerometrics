@@ -45,7 +45,7 @@ function element() {
   el.setAttribute('role', 'presentation')
   Object.assign(el.style, {
     position: 'fixed',
-    zIndex: '70',
+    zIndex: '110',
     pointerEvents: 'none',
     opacity: '0',
     transition: 'opacity 120ms ease',

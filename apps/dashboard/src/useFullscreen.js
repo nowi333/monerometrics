@@ -26,14 +26,22 @@ export function useFullscreen(ref) {
     const el = ref.current
     if (!el || !pseudoFs) return
     el.classList.add(PSEUDO_FS_CLASS)
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    // Neutralise tout ancetre qui creerait une couche (Safari en cree une pour
+    // une simple animation d'opacite) : sinon la carte « fixe » reste sous la
+    // barre de menu et sous les panneaux suivants.
+    const ancestors = []
+    for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+      a.classList.add('mm-fs-ancestor'); ancestors.push(a)
+    }
+    document.documentElement.classList.add('mm-fs-open')
+    el.scrollTop = 0
     const onKey = (e) => { if (e.key === 'Escape') setPseudoFs(false) }
     window.addEventListener('keydown', onKey)
     window.dispatchEvent(new Event('resize'))
     return () => {
       el.classList.remove(PSEUDO_FS_CLASS)
-      document.body.style.overflow = prev
+      ancestors.forEach(a => a.classList.remove('mm-fs-ancestor'))
+      document.documentElement.classList.remove('mm-fs-open')
       window.removeEventListener('keydown', onKey)
       window.dispatchEvent(new Event('resize'))
     }
