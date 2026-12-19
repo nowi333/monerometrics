@@ -77,7 +77,7 @@ export default function OrderBookDepth() {
   const [hover, setHover] = useState(null)
   const { data, status } = usePolledData(
     () => api.havenoBook(),
-    d => d && ((d.asks && d.asks.length) || (d.bids && d.bids.length)),
+    d => d && (d.halt_notice || (d.asks && d.asks.length) || (d.bids && d.bids.length)),
     [],
     60000,
   )
@@ -108,7 +108,7 @@ export default function OrderBookDepth() {
     >{inner}</Panel>
   )
 
-  if (status !== 'ok') return wrap(null)
+  if (status !== 'ok' || !(data.asks?.length || data.bids?.length)) return wrap(null)
 
   const { xMin, xMax, bids, asks } = curves(data.bids, data.asks)
 
