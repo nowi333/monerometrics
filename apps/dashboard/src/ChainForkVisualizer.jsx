@@ -563,9 +563,12 @@ export default function ChainForkVisualizer({ hero = false }) {
     >
       <div className="flex justify-between items-center mb-4 flex-wrap gap-2 gap-y-3">
         <div>
-          <h3 className="text-base font-medium flex items-center gap-2" style={{ color: 'var(--color-text)' }}>
-            {t('fork.title')}<InfoTooltip text={t('info.fork')} />
-            <SponsorCredit panel="fork" />
+          <h3 className="text-base font-medium flex flex-wrap items-center gap-x-2 gap-y-0.5" style={{ color: 'var(--color-text)' }}>
+            <span className="inline-flex items-center gap-2 whitespace-nowrap">
+              {t('fork.title')}<InfoTooltip text={t('info.fork')} />
+            </span>
+            {/* Sur telephone, le sponsor passe sous le titre au lieu de le couper. */}
+            <span className="basis-full sm:basis-auto"><SponsorCredit panel="fork" /></span>
           </h3>
           {(subtitle || loadingMore) && (
             <p className="text-xs mt-1" style={{ color: status === 'error' ? 'var(--color-warn)' : 'var(--color-dim)' }}>

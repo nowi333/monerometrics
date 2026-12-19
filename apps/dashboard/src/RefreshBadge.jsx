@@ -44,9 +44,10 @@ export default function RefreshBadge() {
     try { localStorage.setItem(KEY, 'off') } catch { /* mode prive */ }
   }
 
+  // Masquee sur telephone : elle flottait par-dessus le contenu comme un pop-up.
   return (
     <div
-      className="fixed bottom-3 left-1/2 -translate-x-1/2 z-40 flex items-center gap-1.5 rounded-full border pl-2 pr-1 py-1 text-xs font-mono shadow-lg"
+      className="fixed bottom-3 left-1/2 -translate-x-1/2 z-40 hidden sm:flex items-center gap-1.5 rounded-full border pl-2 pr-1 py-1 text-xs font-mono shadow-lg"
       style={{
         background: 'color-mix(in srgb, var(--color-bg-elevated) 92%, transparent)',
         borderColor: 'var(--color-border-strong)',
