@@ -268,7 +268,7 @@ i18n
           'prov.label.sidechain_proof': 'Proven by the P2Pool sidechain',
           'prov.label.pool_api': 'Claimed by the pool’s block list',
           'prov.label.pool_api_unproven': 'Claimed but not proven',
-          'prov.label.coinbase_heuristic': 'Inferred from coinbase structure',
+          'prov.label.coinbase_heuristic': 'Inferred from an audited coinbase fingerprint',
           'prov.label.none': 'Unattributed',
           'fork.evi.viewkey_proof': 'proven',
           'fork.evi.sidechain_proof': 'proven',

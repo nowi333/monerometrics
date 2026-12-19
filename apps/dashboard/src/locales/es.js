@@ -243,7 +243,7 @@ export default {
           'prov.label.sidechain_proof': 'Probado por la sidechain de P2Pool',
           'prov.label.pool_api': 'Reclamado por la lista de la pool',
           'prov.label.pool_api_unproven': 'Reclamado pero no probado',
-          'prov.label.coinbase_heuristic': 'Inferido de la estructura del coinbase',
+          'prov.label.coinbase_heuristic': 'Inferido de una huella del coinbase, auditada',
           'prov.label.none': 'Sin atribuir',
           'fork.evi.viewkey_proof': 'probado',
           'fork.evi.sidechain_proof': 'probado',
