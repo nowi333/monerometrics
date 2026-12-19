@@ -102,6 +102,28 @@ button {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Listes deroulantes : la fleche native de Safari sur iPhone est mal centree
+   et ne suit pas le theme. On la remplace par un chevron dessine, aligne au
+   milieu, identique partout. Hors calque Tailwind, ces regles l'emportent sur
+   les utilitaires px-3 des composants. */
+select {
+  -webkit-appearance: none;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' stroke='%238b9099' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.55rem center;
+  background-size: 12px 12px;
+  padding-right: 1.9rem;
+  line-height: 1.25rem;
+  text-align: left;
+  cursor: pointer;
+}
+:root[data-theme="light"] select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' stroke='%23566072' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+select:disabled { cursor: default; opacity: 0.6; }
+select option { background: var(--color-card); color: var(--color-text); }
+
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
