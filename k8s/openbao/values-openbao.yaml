@@ -6,7 +6,7 @@ global:
 server:
   image:
     repository: "openbao/openbao"
-    tag: "2.5.0"
+    tag: "2.7.4"
 
   standalone:
     enabled: true
@@ -84,7 +84,12 @@ ui:
 
 injector:
   enabled: true
+  image:
+    repository: "hashicorp/vault-k8s"
+    tag: "1.7.7"
   replicas: 1
+  # Un seul noeud : l'anti-affinite par defaut bloque le rolling update.
+  affinity: ""
   resources:
     requests:
       cpu: 30m
@@ -94,4 +99,4 @@ injector:
       memory: 128Mi
   agentImage:
     repository: "openbao/openbao"
-    tag: "2.5.0"
+    tag: "2.7.4"
