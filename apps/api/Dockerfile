@@ -1,6 +1,9 @@
 # syntax=docker/dockerfile:1.6
 FROM python:3.13-alpine
 
+# Correctifs de l'image de base et du pip embarque (urllib3, msgpack vendus).
+RUN apk upgrade --no-cache && pip install --no-cache-dir -U pip
+
 LABEL org.opencontainers.image.source="https://github.com/nowi333/monerometrics"
 LABEL org.opencontainers.image.description="monerometrics API REST"
 LABEL org.opencontainers.image.licenses="MIT"

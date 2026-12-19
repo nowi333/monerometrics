@@ -6,6 +6,9 @@ RUN mkdir /out && python -m grpc_tools.protoc -I/proto --python_out=/out --grpc_
 
 FROM python:3.13-alpine
 
+# Correctifs de l'image de base et du pip embarque (urllib3, msgpack vendus).
+RUN apk upgrade --no-cache && pip install --no-cache-dir -U pip
+
 RUN apk add --no-cache libpq
 
 WORKDIR /app
