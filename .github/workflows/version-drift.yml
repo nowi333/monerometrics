@@ -1,0 +1,37 @@
+name: version-drift
+
+# Weekly check of the versions pinned outside package managers (k3s, OWASP CRS,
+# OpenBao, Haveno, monerod). Opens or updates one issue while something is
+# behind, and closes it once everything is current again.
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compare pins with upstream
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/ci/version_drift.py > drift.md
+      - name: Open, update or close the drift issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TITLE: Version drift
+        run: |
+          num=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number,title \
+                --jq ".[] | select(.title == \"$TITLE\") | .number" | head -1)
+          if [ -s drift.md ]; then
+            { echo "Components behind upstream (checked $(date -u +%F)):"; echo; cat drift.md; } > body.md
+            if [ -n "$num" ]; then gh issue edit "$num" --body-file body.md
+            else gh issue create --title "$TITLE" --body-file body.md; fi
+          elif [ -n "$num" ]; then
+            gh issue close "$num" --comment "Everything is current again."
+          fi
