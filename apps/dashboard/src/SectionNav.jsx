@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { scrollToSection } from './scrollToSection'
 
-const SECTIONS = ['consensus', 'crypto', 'mining', 'network', 'market', 'thorchain']
+const SECTIONS = ['consensus', 'mining', 'crypto', 'network', 'market', 'thorchain']
 
 /**
  * Sur près de neuf écrans de contenu, une barre discrète évite de faire

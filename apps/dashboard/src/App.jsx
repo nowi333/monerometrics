@@ -285,12 +285,6 @@ export default function App() {
         <Deferred minHeight={320}><Guard><ReorgsStats /></Guard></Deferred>
       </div>
 
-      <Section id="crypto" label={t('section.crypto')} />
-
-      <div className="mb-4">
-        <Deferred minHeight={900}><Guard><ResearchWatch /></Guard></Deferred>
-      </div>
-
       <Section id="mining" label={t('section.mining')} />
 
       <div className="mb-4">
@@ -299,6 +293,12 @@ export default function App() {
 
       <div className="mb-4">
         <Deferred minHeight={490}><Guard><Provenance /></Guard></Deferred>
+      </div>
+
+      <Section id="crypto" label={t('section.crypto')} />
+
+      <div className="mb-4">
+        <Deferred minHeight={900}><Guard><ResearchWatch /></Guard></Deferred>
       </div>
 
       <Section id="network" label={t('section.network')} />
