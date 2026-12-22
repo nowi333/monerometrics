@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import Panel from './Panel'
 import ShowMore from './ShowMore'
-import { api, timeAgo } from './api'
+import { API_BASE, api, timeAgo } from './api'
 import { usePolledData } from './usePolledData'
 
 /**
@@ -16,6 +16,14 @@ const COLORS = ['var(--color-dim)', 'var(--color-success)', 'var(--color-warning
 function pick(obj, lang) {
   if (!obj || typeof obj !== 'object') return ''
   return obj[lang] || obj.en || ''
+}
+
+// Les articles notes moderes ou plus ont une page d'explication sur le site ;
+// les autres renvoient vers l'original. L'onion ne sert ces pages que par /api.
+function pageHref(page, lang) {
+  if (!page) return null
+  const path = `${lang === 'fr' || lang === 'es' ? `/${lang}` : ''}${new URL(page).pathname}`
+  return API_BASE.startsWith('/') ? `${API_BASE}/seo${path}` : path
 }
 
 function Tile({ label, children, onClick, active }) {
@@ -45,9 +53,10 @@ function Paper({ p, lang, t, hl, dim }) {
   const family = pick(p.family, lang)
   const flag = pick(p.flag, lang)
   const c = COLORS[p.monero.level] || COLORS[0]
+  const page = pageHref(p.page, lang)
   return (
     <li data-paper={p.id} className="border-t transition-opacity" style={{ borderColor: 'var(--color-border)', opacity: dim ? 0.35 : 1 }}>
-      <a href={p.url} target="_blank" rel="noopener noreferrer"
+      <a href={page || p.url} {...(page ? {} : { target: '_blank', rel: 'noopener noreferrer' })}
         className="group block py-4 -mx-2 px-2 rounded-md transition-colors hover:bg-[var(--color-bg)]"
         style={hl ? { background: 'var(--color-bg)', boxShadow: `inset 0 0 0 1px ${c}` } : undefined}>
       <div className="border-l-2 pl-3 sm:pl-4" style={{ borderColor: c }}>
@@ -64,6 +73,7 @@ function Paper({ p, lang, t, hl, dim }) {
           <span>{p.source}{p.ref ? ` ${p.ref}` : ''}</span>
           {p.date && <><span aria-hidden="true">·</span><span>{p.date}</span></>}
           {family && <><span aria-hidden="true">·</span><span>{family}</span></>}
+          {page && <><span aria-hidden="true">·</span><span style={{ color: 'var(--color-accent)' }}>{t('research.readSummary')} →</span></>}
         </div>
       </div>
       </a>

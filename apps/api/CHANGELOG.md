@@ -3,6 +3,12 @@
 Changes visible to users of the public API, newest first. The running version
 is reported by `GET /info`.
 
+## 0.36.0 - 2026-12-22
+
+- `GET /research/papers`: each paper has a `page` field, the address of a
+  plain-language page (en, fr, es) for papers rated moderate or above, else
+  `null`.
+
 ## 0.35.3 - 2026-12-07
 
 - `GET /price` and `GET /haveno/book` no longer depend on haveno.markets alone:

@@ -60,3 +60,44 @@ def test_refusal_is_an_error():
     except RuntimeError:
         return
     raise AssertionError('refusal not raised')
+
+
+ROW = {'title': 'Attack', 'published': '2026-12-01', 'source': 's', 'url': 'u', 'authors': '',
+       'abstract': r'It needs 8,622,804 qubits, ${\sim}\,61\%$ of the time, in 9.6 hours.'}
+
+
+def detail(en, fr=None, amount=0.0):
+    t = {'en': en, 'fr': fr or en, 'es': fr or en}
+    return {**{k: L('x') for k in ('question', 'lead', 'answer', 'impact_head', 'impact', 'caution')}, 'summary': [t, L('x'), L('x')],
+            'figure': {'type': 'bars', 'title': L('x'), 'sub': L('x'), 'note': L(''), 'term': L(''), 'term_text': L(''),
+                       'items': [{'label': L('x'), 'value': L('x'), 'amount': amount, 'tone': 'gray'}]}}
+
+
+def test_numbers_must_come_from_the_abstract():
+    ok = detail('8.6 million qubits, 61% of the time, 9.6 hours, on Ed25519', '8,6 millions de qubits, 61 % du temps, 9,6 heures, sur Ed25519')
+    assert review.unsupported_numbers(ok, ROW) == []
+    assert review.unsupported_numbers(detail('8,622,804 qubits', '8 622 804 qubits'), ROW) == []
+    assert review.unsupported_numbers(detail('about 70% of the time'), ROW) == ['70']
+    assert review.unsupported_numbers(detail('61%', '62 %'), ROW) == ['62']
+    assert review.unsupported_numbers(detail('x', amount=1234.0), ROW) == ['1234']
+    assert review.unsupported_numbers(detail('x', amount=1e6), {**ROW, 'abstract': 'about one million qubits'}) == []
+
+
+def test_explanation_is_retried_then_refused():
+    calls = []
+
+    def create(**kw):
+        calls.append(kw['messages'][0]['content'])
+        return SimpleNamespace(stop_reason='end_turn', model='m', _request_id='r', usage=U, content=[
+            SimpleNamespace(type='text', text=json.dumps(detail('70%' if len(calls) < bad_until else '61%')))])
+    c = SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(create=create)))
+    bad_until = 2
+    assert review.explain(c, ROW, {'level': 2})['summary'][0]['en'] == '61%'
+    assert 'do not use them: 70' in calls[1]
+    calls.clear()
+    bad_until = 9
+    try:
+        review.explain(c, ROW, {'level': 2})
+    except ValueError:
+        return
+    raise AssertionError('unsupported number accepted')

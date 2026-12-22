@@ -118,7 +118,7 @@ LOGO = ('<svg width="36" height="18" viewBox="0 0 200 100" fill="none" aria-hidd
 
 def _layout(title: str, description: str, path: str, body: str, jsonld: str = '',
             og: str = f'{SITE}/og-image.png?v=4', lang: str = 'en', robots: str = '',
-            alternates: dict[str, str] | None = None) -> str:
+            alternates: dict[str, str] | None = None, note: bool = True) -> str:
     c = CHROME[lang]
     home = '/' if lang == 'en' else f'/{lang}/'
     nav = ''.join(f'<a href="{href}">{label}</a>' for href, label in NAV)
@@ -142,7 +142,7 @@ def _layout(title: str, description: str, path: str, body: str, jsonld: str = ''
 {head}<style>{CSS}</style>{jsonld}</head><body>
 <header><div class="in"><a class="brand" href="/">{LOGO}monerometrics.net</a><nav>{nav}</nav>
 <a class="live" href="{home}"><i></i>{c['live']}</a></div></header>
-<main><p class="note">{c['note'].format(home=home)}</p>{body}</main>
+<main>{f'<p class="note">{c["note"].format(home=home)}</p>' if note else ''}{body}</main>
 <footer><div class="in dim"><p class="pages">{pages}</p>{c['footer']}</div></footer>
 </body></html>"""
 
@@ -653,7 +653,11 @@ async def render_for_card(name: str):
             await pool_page(name[5:])
         elif name.startswith('learn-'):
             await learn_page(name[6:])
-    except HTTPException:
+        elif name.startswith('paper-'):
+            import paperpages
+            _, lang, slug = name.split('-', 2)
+            await paperpages._render(slug, lang)
+    except (HTTPException, ValueError):
         pass
 
 
@@ -676,6 +680,8 @@ async def sitemap():
                 ('/fr/learn', 'weekly', '0.5'), ('/es/learn', 'weekly', '0.5'),
                 ('/confirmations', 'daily', '0.9'), ('/reports', 'monthly', '0.8')]
         import insights
+        import paperpages
+        urls += [(paperpages.path(s, l), 'monthly', '0.6') for s in await paperpages.papers() for l in LANGS]
         urls += [(f'/reports/{m}', 'yearly', '0.7') for m in insights.available_months()]
         urls += [(_learn_path(l, slug), 'monthly', '0.7') for slug in LEARN for l in LANGS]
         urls += [(f'/pool/{_slug(r["miner_pool"])}', 'daily', '0.6') for r in pools if _POOL_RE.fullmatch(r['miner_pool'])]

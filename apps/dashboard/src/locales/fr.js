@@ -386,6 +386,7 @@ export default {
           'research.subtitleChecked': "Les recherches sur la cryptographie de Monero, et ce qu'elles changent. Vérifié {{ago}}.",
           'research.info': "Toutes les 10 minutes, nous relevons IACR ePrint, arXiv, HAL, le Monero Research Lab et les blogs des labos (Google, DeepMind, OpenAI, Quantinuum, Cloudflare, Trail of Bits) et de chercheurs en complexité. Les articles sur le logarithme discret, les courbes elliptiques, la factorisation ou le post-quantique sont lus un par un par Claude (API Anthropic) et notés selon leur effet sur Monero, d'aucun à critique. Une note élevée ou critique est vérifiée par un humain avant d'apparaître.",
           'research.broken': "Un article publié annonce une cassure pratique : voir ci-dessous",
+          'research.readSummary': "Lire le résumé",
           'research.papers': "Articles suivis",
           'research.sources': "Sources",
           'research.feeds': "{{n}} flux",

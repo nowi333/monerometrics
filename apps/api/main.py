@@ -17,6 +17,7 @@ import discovery
 import seo
 import cards
 import thorchain
+import paperpages
 import research
 import insights
 import txinfo
@@ -271,6 +272,7 @@ app.include_router(seo.router)
 app.include_router(cards.router)
 app.include_router(thorchain.router)
 app.include_router(research.router)
+app.include_router(paperpages.router)
 app.include_router(insights.router)
 app.include_router(insights.pages)
 app.add_middleware(CORSMiddleware, allow_origins=['https://monerometrics.net', 'https://www.monerometrics.net', 'http://localhost:5173', 'http://localhost:4173'], allow_credentials=False, allow_methods=['GET', 'POST', 'DELETE'], allow_headers=['*'],

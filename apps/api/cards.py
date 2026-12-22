@@ -43,6 +43,12 @@ def register(name: str, title: str, kpis: list[tuple[str, str]], summary: str = 
     return f'{API}/seo/og/{name}.png?v={int(time.time() // 3600)}'
 
 
+def register_drawn(name: str, draw) -> str:
+    """Comme register(), pour une carte qui se dessine elle-meme."""
+    _put(_cards, name, draw, CARDS_MAX)
+    return f'{API}/seo/og/{name}.png?v={int(time.time() // 3600)}'
+
+
 def _font(bold: bool, size: int):
     key = ('DejaVuSans-Bold.ttf' if bold else 'DejaVuSans.ttf', size)
     if key not in _fonts:
@@ -104,7 +110,8 @@ async def og_image(name: str):
             await seo.render_for_card(name)
         if name not in _cards:
             raise HTTPException(404)
-        hit = _put(_png, name, (time.time(), render(*_cards[name])), PNG_MAX)
+        card = _cards[name]
+        hit = _put(_png, name, (time.time(), card() if callable(card) else render(*card)), PNG_MAX)
     return Response(hit[1], media_type='image/png', headers={'Cache-Control': 'public, max-age=3600'})
 
 

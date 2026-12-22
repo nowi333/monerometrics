@@ -14,11 +14,13 @@ import time
 import asyncpg
 from fastapi import APIRouter
 
+import paperpages
 from db import get_pool
 
 router = APIRouter()
 
 TTL = 60
+SITE = 'https://monerometrics.net'
 INTERVAL = 600
 LEVELS = ['none', 'low', 'moderate', 'high', 'critical']
 _cache: dict = {'at': 0.0, 'data': None}
@@ -47,6 +49,7 @@ def build(items: list, sources: list) -> dict:
             'monero': {'level': level, 'label': LEVELS[level], 'text': rv.get('text') or {}},
             'flag': rv.get('flag'),
             'practical_break': bool(rv.get('practical_break')),
+            'page': f"{SITE}{paperpages.path(paperpages.slug(r['id']))}" if paperpages.has_page(rv) else None,
             'reviewed_at': _ts(r['reviewed_at']),
         })
     papers.sort(key=lambda p: (p['monero']['level'], p['date'] or ''), reverse=True)
@@ -83,7 +86,8 @@ async def research_papers():
     checked every 10 minutes. Each paper is read by Claude (Anthropic API) and
     carries its effect on Monero (`none` to `critical`) with a one-sentence
     explanation in English, French and Spanish. `pending` lists papers not yet
-    read, and those rated high or critical until a human has checked them."""
+    read, and those rated high or critical until a human has checked them.
+    `page` links to a plain-language page for papers rated moderate or above."""
     now = time.time()
     if _cache['data'] and now - _cache['at'] < TTL:
         return _cache['data']

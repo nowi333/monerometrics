@@ -411,6 +411,7 @@ i18n
           'research.subtitleChecked': "Research on Monero's cryptography, and what it changes. Checked {{ago}}.",
           'research.info': "Every 10 minutes we check IACR ePrint, arXiv, HAL, the Monero Research Lab and the blogs of research labs (Google, DeepMind, OpenAI, Quantinuum, Cloudflare, Trail of Bits) and complexity researchers. Papers on discrete logarithms, elliptic curves, factoring or post-quantum schemes are read one by one by Claude (Anthropic API) and rated for their effect on Monero, from none to critical. A high or critical rating is checked by a human before it shows.",
           'research.broken': "A published paper claims a practical break: see below",
+          'research.readSummary': "Read the summary",
           'research.papers': "Papers tracked",
           'research.sources': "Sources",
           'research.feeds': "{{n}} feeds",
