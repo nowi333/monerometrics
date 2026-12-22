@@ -65,6 +65,7 @@ def has_page(review: dict) -> bool:
     return int(review.get('level', 0)) >= MIN_LEVEL and bool(review.get('detail'))
 
 
+# paper.js est garde en cache : changer ?v= a chaque modification du fichier.
 CSS = """<style>
 :root{--l3:#c2410c;--bad:#b91c1c;--info:#1d4ed8;--in:#eef1f5}
 @media (prefers-color-scheme:dark){:root{--l3:#fb923c;--bad:#ef4444;--info:#3b82f6;--in:#0a0c12}}
@@ -90,7 +91,7 @@ svg.cv{display:block;width:100%;height:auto;margin-top:16px}svg.cv text{font:12p
 .lang div{position:absolute;right:0;top:48px;z-index:9;min-width:190px;padding:6px;background:var(--card);border:1px solid var(--bd);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.35)}.lang a{display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:8px;font-size:14px;font-weight:500;color:var(--tx);text-decoration:none}.lang a:hover{background:var(--in)}.lang a[aria-current]:after{content:"✓";margin-left:auto;color:var(--ok);font-weight:700}
 @media(max-width:720px){header .lang{order:1}header nav{order:2;width:100%}header .live{order:3}main{padding:20px 12px}.pp .card{padding:16px}.pp h1{font-size:20px}.ans{font-size:15px}.tiles{grid-template-columns:1fr 1fr;gap:8px}.tile{padding:10px 12px}.tile .v{font-size:15px}.g{grid-template-columns:minmax(0,1fr);gap:0}.bars div{grid-template-columns:1fr auto;gap:6px 12px}.bars u{grid-column:1/-1;grid-row:2}.sq{--m:146px;padding:16px;gap:20px}.sq figure:first-child{flex:0 1 110px}.chain{flex-direction:column;padding:16px}.chain em{flex:0 0 18px;width:2px;align-self:flex-start;margin-left:20px}.chain em.no{background:repeating-linear-gradient(var(--l3) 0 4px,transparent 4px 8px)}.dots{grid-template-columns:repeat(20,1fr);gap:3px}.dots i{height:14px}.wide{display:none!important}.slim{display:block!important}.bt a,.bt button{flex:1 1 40%}}
 .pp figure{margin:0}
-</style><script src="/paper.js"></script>"""
+</style><script src="/paper.js?v=2"></script>"""
 
 
 FLAGS = {
