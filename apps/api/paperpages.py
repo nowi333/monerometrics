@@ -28,20 +28,20 @@ LEVELS = {'en': ['None', 'Low', 'Moderate', 'High', 'Critical'],
 TONES = {'gray': '--dim', 'orange': '--acc', 'green': '--ok', 'amber': '--warn', 'red': '--bad', 'blue': '--info',
          'missing': '--l3'}
 T = {
-    'en': {'back': 'Cryptography watch', 'risk': 'Risk for Monero', 'break': 'Practical break', 'none': 'None', 'yes': 'Yes',
+    'en': {'language': 'Language', 'back': 'Cryptography watch', 'risk': 'Risk for Monero', 'break': 'Practical break', 'none': 'None', 'yes': 'Yes',
            'date': 'Published', 'source': 'Source', 'share': 'Share on X', 'copy': 'Copy link', 'copied': 'Copied',
-           'image': 'Image', 'read': 'Read the original', 'summary': 'The paper in short', 'impact': 'What it changes for Monero',
+           'read': 'Read the original', 'summary': 'The paper in short', 'impact': 'What it changes for Monero',
            'small': 'smaller keys', 'large': 'larger keys', 'rating': '{} risk',
            'foot': 'Summary written by Claude from the abstract published by the authors, not from the full paper.'},
-    'fr': {'back': 'Veille cryptographique', 'risk': 'Risque Monero', 'break': 'Cassure pratique', 'none': 'Aucune', 'yes': 'Oui',
+    'fr': {'language': 'Langue', 'back': 'Veille cryptographique', 'risk': 'Risque Monero', 'break': 'Cassure pratique', 'none': 'Aucune', 'yes': 'Oui',
            'date': 'Publié le', 'source': 'Source', 'share': 'Partager sur X', 'copy': 'Copier le lien', 'copied': 'Copié',
-           'image': 'Image', 'read': 'Lire l’article original', 'summary': 'Le papier en résumé',
+           'read': 'Lire l’article original', 'summary': 'Le papier en résumé',
            'impact': 'Ce que ça change pour Monero', 'small': 'clés plus petites', 'large': 'clés plus grandes',
            'rating': 'Risque {}',
            'foot': 'Résumé écrit par Claude à partir du résumé publié par les auteurs, pas de l’article complet.'},
-    'es': {'back': 'Vigilancia criptográfica', 'risk': 'Riesgo Monero', 'break': 'Ruptura práctica', 'none': 'Ninguna', 'yes': 'Sí',
+    'es': {'language': 'Idioma', 'back': 'Vigilancia criptográfica', 'risk': 'Riesgo Monero', 'break': 'Ruptura práctica', 'none': 'Ninguna', 'yes': 'Sí',
            'date': 'Publicado', 'source': 'Fuente', 'share': 'Compartir en X', 'copy': 'Copiar enlace', 'copied': 'Copiado',
-           'image': 'Imagen', 'read': 'Leer el original', 'summary': 'El artículo en resumen',
+           'read': 'Leer el original', 'summary': 'El artículo en resumen',
            'impact': 'Qué cambia para Monero', 'small': 'claves más pequeñas', 'large': 'claves más grandes',
            'rating': 'Riesgo {}',
            'foot': 'Resumen escrito por Claude a partir del resumen publicado por los autores, no del artículo completo.'},
@@ -86,9 +86,29 @@ CSS = """<style>
 .chain{padding:32px 24px;display:flex}.chain div{flex:1;background:var(--card);border:1px solid var(--bd);border-left:4px solid var(--k);border-radius:4px;padding:12px 14px}.chain div.no{border-style:dashed;border-left-style:solid}.chain b{display:block;font-weight:500;font-size:14px}.chain span{display:block;font-size:13px;line-height:1.45;color:var(--dim);margin-top:3px}.chain em{flex:0 0 40px;align-self:center;height:2px;background:var(--ok)}.chain em.no{background:repeating-linear-gradient(90deg,var(--l3) 0 5px,transparent 5px 10px)}
 .dots{display:grid;grid-template-columns:repeat(25,1fr);gap:5px;margin-top:20px}.dots i{height:22px;border-radius:3px;background:var(--ok);opacity:.85}.dots i.x{background:var(--l3)}.key{display:flex;flex-wrap:wrap;gap:8px 28px;margin-top:14px;font-size:13px;color:var(--tx2)}.key b{font:500 18px ui-monospace,"SF Mono",Menlo,monospace;margin-right:8px}
 svg.cv{display:block;width:100%;height:auto;margin-top:16px}svg.cv text{font:12px -apple-system,Inter,sans-serif;fill:var(--dim)}.slim{display:none!important}
-@media(max-width:720px){main{padding:20px 12px}.pp .card{padding:16px}.pp h1{font-size:20px}.ans{font-size:15px}.tiles{grid-template-columns:1fr 1fr;gap:8px}.tile{padding:10px 12px}.tile .v{font-size:15px}.g{grid-template-columns:minmax(0,1fr);gap:0}.bars div{grid-template-columns:1fr auto;gap:6px 12px}.bars u{grid-column:1/-1;grid-row:2}.sq{--m:146px;padding:16px;gap:20px}.sq figure:first-child{flex:0 1 110px}.chain{flex-direction:column;padding:16px}.chain em{flex:0 0 18px;width:2px;align-self:flex-start;margin-left:20px}.chain em.no{background:repeating-linear-gradient(var(--l3) 0 4px,transparent 4px 8px)}.dots{grid-template-columns:repeat(20,1fr);gap:3px}.dots i{height:14px}.wide{display:none!important}.slim{display:block!important}.bt a,.bt button{flex:1 1 40%}}
+.lang{position:relative}.lang summary{list-style:none;width:40px;height:40px;display:flex;align-items:center;justify-content:center;border:1px solid var(--bd);border-radius:8px;cursor:pointer}.lang summary::-webkit-details-marker{display:none}.lang summary:hover{opacity:.8}.lang i{width:22px;height:15px;border-radius:3px;overflow:hidden;flex:none;box-shadow:0 0 0 1px color-mix(in srgb,var(--tx) 14%,transparent)}.lang summary i{width:20px;height:14px}.lang svg{display:block;width:100%;height:100%}
+.lang div{position:absolute;right:0;top:48px;z-index:9;min-width:190px;padding:6px;background:var(--card);border:1px solid var(--bd);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.35)}.lang a{display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:8px;font-size:14px;font-weight:500;color:var(--tx);text-decoration:none}.lang a:hover{background:var(--in)}.lang a[aria-current]:after{content:"✓";margin-left:auto;color:var(--ok);font-weight:700}
+@media(max-width:720px){header .lang{order:1}header nav{order:2;width:100%}header .live{order:3}main{padding:20px 12px}.pp .card{padding:16px}.pp h1{font-size:20px}.ans{font-size:15px}.tiles{grid-template-columns:1fr 1fr;gap:8px}.tile{padding:10px 12px}.tile .v{font-size:15px}.g{grid-template-columns:minmax(0,1fr);gap:0}.bars div{grid-template-columns:1fr auto;gap:6px 12px}.bars u{grid-column:1/-1;grid-row:2}.sq{--m:146px;padding:16px;gap:20px}.sq figure:first-child{flex:0 1 110px}.chain{flex-direction:column;padding:16px}.chain em{flex:0 0 18px;width:2px;align-self:flex-start;margin-left:20px}.chain em.no{background:repeating-linear-gradient(var(--l3) 0 4px,transparent 4px 8px)}.dots{grid-template-columns:repeat(20,1fr);gap:3px}.dots i{height:14px}.wide{display:none!important}.slim{display:block!important}.bt a,.bt button{flex:1 1 40%}}
 .pp figure{margin:0}
 </style><script src="/paper.js"></script>"""
+
+
+FLAGS = {
+    'en': '<svg viewBox="0 0 60 30" preserveAspectRatio="xMidYMid slice"><path fill="#012169" d="M0 0h60v30H0z"/><path d="M0 0l60 30M60 0L0 30" stroke="#fff" stroke-width="6"/>'
+          '<path d="M0 0l60 30M60 0L0 30" stroke="#C8102E" stroke-width="4"/><path fill="#fff" d="M25 0h10v30H25zM0 10h60v10H0z"/><path fill="#C8102E" d="M27 0h6v30h-6zM0 12h60v6H0z"/></svg>',
+    'fr': '<svg viewBox="0 0 3 2" preserveAspectRatio="none"><path fill="#0055A4" d="M0 0h1v2H0z"/><path fill="#fff" d="M1 0h1v2H1z"/><path fill="#EF4135" d="M2 0h1v2H2z"/></svg>',
+    'es': '<svg viewBox="0 0 3 2" preserveAspectRatio="none"><path fill="#AA151B" d="M0 0h3v2H0z"/><path fill="#F1BF00" d="M0 .5h3v1H0z"/></svg>',
+}
+NAMES = {'en': 'English', 'es': 'Español', 'fr': 'Français'}
+
+
+def switcher(s: str, lang: str) -> str:
+    """Choix de la langue, comme sur le tableau de bord. Liens relatifs : ils marchent aussi sous /api/seo (onion)."""
+    up = '../' if lang == 'en' else '../../'
+    items = ''.join(
+        f'<a href="{up}{"" if l == "en" else l + "/"}paper/{s}" lang="{l}" hreflang="{l}"{" aria-current=true" if l == lang else ""}>'
+        f'<i aria-hidden="true">{FLAGS[l]}</i>{name}</a>' for l, name in NAMES.items())
+    return f'<details class="lang"><summary aria-label="{T[lang]["language"]}"><i aria-hidden="true">{FLAGS[lang]}</i></summary><div>{items}</div></details>'
 
 
 def _pick(o, lang: str) -> str:
@@ -207,7 +227,6 @@ def body(p: dict, lang: str) -> str:
         f'<div class="tiles">{tiles}</div><div class="bt">'
         f'<button class="p" type="button" hidden data-copy="{e(link)}" data-done="{t["copied"]}">{t["copy"]}</button>'
         f'<a href="https://x.com/intent/post?text={quote(question)}&amp;url={quote(link, safe="")}" target="_blank" rel="noopener noreferrer">{t["share"]}</a>'
-        f'<a href="{e(p["og"])}" target="_blank" rel="noopener">{t["image"]}</a>'
         f'<a href="{e(url)}" target="_blank" rel="noopener noreferrer">{t["read"]}</a></div></section>'
         f'<div class="g"><section class="card"><h2>{t["summary"]}</h2><div class="txt">'
         + ''.join(f'<p>{e(_pick(x, lang))}</p>' for x in d['summary']) + '</div></section>'
@@ -288,9 +307,9 @@ async def _render(s: str, lang: str):
     og = cards.register_drawn(f'paper-{lang}-{s}', lambda: card(question, lead, answer, level, lang))
     here = path(s, lang)
     home = '/' if lang == 'en' else f'/{lang}/'
-    page = seo._layout(f'{question} | monerometrics', f'{lead} {answer}', here, body({**p, 'og': og}, lang),
+    page = seo._layout(f'{question} | monerometrics', f'{lead} {answer}', here, body(p, lang),
                        seo._breadcrumb([('monerometrics', home), (question, here)]) + CSS, og, lang=lang,
-                       alternates={l: path(s, l) for l in LANGS}, note=False)
+                       alternates={l: path(s, l) for l in LANGS}, note=False, header=switcher(s, lang))
     return seo._page(page, 300)
 
 

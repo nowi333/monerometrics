@@ -118,7 +118,7 @@ LOGO = ('<svg width="36" height="18" viewBox="0 0 200 100" fill="none" aria-hidd
 
 def _layout(title: str, description: str, path: str, body: str, jsonld: str = '',
             og: str = f'{SITE}/og-image.png?v=4', lang: str = 'en', robots: str = '',
-            alternates: dict[str, str] | None = None, note: bool = True) -> str:
+            alternates: dict[str, str] | None = None, note: bool = True, header: str = '') -> str:
     c = CHROME[lang]
     home = '/' if lang == 'en' else f'/{lang}/'
     nav = ''.join(f'<a href="{href}">{label}</a>' for href, label in NAV)
@@ -141,7 +141,7 @@ def _layout(title: str, description: str, path: str, body: str, jsonld: str = ''
 <meta name="twitter:card" content="summary_large_image">
 {head}<style>{CSS}</style>{jsonld}</head><body>
 <header><div class="in"><a class="brand" href="/">{LOGO}monerometrics.net</a><nav>{nav}</nav>
-<a class="live" href="{home}"><i></i>{c['live']}</a></div></header>
+<a class="live" href="{home}"><i></i>{c['live']}</a>{header}</div></header>
 <main>{f'<p class="note">{c["note"].format(home=home)}</p>' if note else ''}{body}</main>
 <footer><div class="in dim"><p class="pages">{pages}</p>{c['footer']}</div></footer>
 </body></html>"""

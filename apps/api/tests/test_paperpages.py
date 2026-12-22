@@ -80,3 +80,9 @@ def test_api_links_to_the_page():
     d = research.build([{**row, 'review': {'level': 2, 'detail': detail()}},
                         {**row, 'id': 'eprint:2026/2', 'title': 'u', 'review': {'level': 1, 'detail': detail()}}], [])
     assert [p['page'] for p in d['papers']] == ['https://monerometrics.net/paper/2026-1', None]
+
+
+def test_language_links_are_relative():
+    assert 'href="../fr/paper/x"' in paperpages.switcher('x', 'en')
+    assert 'href="../../paper/x"' in paperpages.switcher('x', 'fr')
+    assert 'href="../../es/paper/x"' in paperpages.switcher('x', 'fr')
