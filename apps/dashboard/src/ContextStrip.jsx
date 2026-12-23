@@ -73,7 +73,7 @@ export default function ContextStrip({ stats, format = (v) => v, signed = null }
       )}
       {stats.change_pct != null && (
         <Cell label={span ? t('ctx.changeOver', { span }) : t('ctx.change')} info={t('ctx.changeInfo')} value={sig(stats.change_pct)}
-          sub={t('ctx.changeSub', { from: format(stats.current / (1 + stats.change_pct / 100)) })}
+          sub={stats.change_pct > -100 ? t('ctx.changeSub', { from: format(stats.current / (1 + stats.change_pct / 100)) }) : null}
           color={stats.change_pct >= 0 ? 'var(--color-success)' : 'var(--color-danger)'} />
       )}
       <Cell label={t('ctx.range')} info={t('ctx.rangeInfo')} value={format(stats.maximum)}
