@@ -218,7 +218,7 @@ i18n
           'haveno.book.title': 'Order book depth · XMR/USD',
           'haveno.book.lead': 'Live offers, cumulative volume, priced against spot',
           'haveno.book.stale': 'upstream feed down, last book from {{age}} ago',
-          'haveno.book.halted': 'Trading on Haveno (Reto) is halted. Network alert:',
+          'haveno.book.halted': 'No open offers on Haveno (Reto) right now. Latest network alert:',
           'haveno.book.empty': 'Order book unavailable',
           'haveno.book.bids': 'Bids · you sell XMR',
           'haveno.book.asks': 'Asks · you buy XMR',

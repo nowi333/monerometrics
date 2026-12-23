@@ -193,7 +193,7 @@ export default {
           'haveno.book.title': 'Profondeur du carnet · XMR/USD',
           'haveno.book.lead': 'Offres en direct, volume cumulé, comparé au spot',
           'haveno.book.stale': 'flux amont coupé, dernier carnet d\u2019il y a {{age}}',
-          'haveno.book.halted': 'Le trading Haveno (Reto) est suspendu. Alerte du réseau :',
+          'haveno.book.halted': 'Aucune offre ouverte sur Haveno (Reto) en ce moment. Dernière alerte du réseau :',
           'haveno.book.empty': 'Carnet indisponible',
           'haveno.book.bids': 'Achats · vous vendez du XMR',
           'haveno.book.asks': 'Ventes · vous achetez du XMR',
