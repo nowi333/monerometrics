@@ -8,6 +8,11 @@
 [![Kuno](https://img.shields.io/badge/Support-Kuno-FF6600?logo=monero)](https://kuno.anne.media/fundraiser/xyf8/)
 [![monerometrics MCP connector](https://glama.ai/mcp/connectors/io.github.nowi333/monerometrics/badges/score.svg)](https://glama.ai/mcp/connectors/io.github.nowi333/monerometrics)
 
+[![X](https://img.shields.io/badge/X-@monerometrics-000000?logo=x)](https://x.com/monerometrics)
+[![Instagram](https://img.shields.io/badge/Instagram-@monerometrics-E4405F?logo=instagram&logoColor=white)](https://www.instagram.com/monerometrics)
+[![TikTok](https://img.shields.io/badge/TikTok-@monerometricsnet-000000?logo=tiktok)](https://www.tiktok.com/@monerometricsnet)
+[![YouTube](https://img.shields.io/badge/YouTube-@monerometrics-FF0000?logo=youtube)](https://www.youtube.com/@monerometrics)
+
 **monerometrics is community-funded.** A [Kuno campaign](https://kuno.anne.media/fundraiser/xyf8/) funds the next two years: hosting, FCMP++ readiness, free reorg alerts, open data export and a second node.
 
 <h3 align="center">Sponsors</h3>
@@ -805,6 +810,12 @@ Questions about the methodology, a number that looks wrong, a pool wanting its v
 a researcher after a dataset: **contact@monerometrics.net**. Bug reports and feature requests are
 better as [GitHub issues](https://github.com/nowi333/monerometrics/issues), where they stay public
 and searchable.
+
+Follow the project on [X](https://x.com/monerometrics),
+[Instagram](https://www.instagram.com/monerometrics),
+[TikTok](https://www.tiktok.com/@monerometricsnet) and
+[YouTube](https://www.youtube.com/@monerometrics), where there is also a
+[full video guide to the dashboard](https://youtu.be/hm8E2ejb3CE).
 
 ## Support the project
 
