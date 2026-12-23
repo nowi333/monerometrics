@@ -5,12 +5,12 @@
 # et elle demande un mot de passe. Monero passe en direct vers notre monerod.
 FROM eclipse-temurin:21-jre-noble
 
-ARG VERSION=1.14.0
-ARG SHA256=60a42f7535e72f121a4ba3c006568e4238a4ff2ce3b19b013709e52b58b90baa
+ARG VERSION=1.15.0
+ARG SHA256=13d639638ead7850d806b90fb8d997b7682b6f80524b643f9f2c9fc12d752b06
 
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates \
  && curl -fsSL -o /opt/daemon.jar \
-    "https://github.com/retoaccess1/haveno-reto/releases/download/v${VERSION}-reto-release/daemon-linux-x86_64.jar" \
+    "https://github.com/retoaccess1/haveno-reto/releases/download/v${VERSION}-reto/daemon-linux-x86_64.jar" \
  && echo "${SHA256}  /opt/daemon.jar" | sha256sum -c - \
  && apt-get purge -y curl && apt-get autoremove -y && rm -rf /var/lib/apt/lists/*
 

@@ -42,7 +42,7 @@ spec:
         - name: ghcr-pull-secret
       containers:
         - name: haveno
-          image: ghcr.io/nowi333/monerometrics-haveno:1.14.0-1
+          image: ghcr.io/nowi333/monerometrics-haveno:1.15.0-1
           env:
             - name: XMR_NODE
               value: http://monerod:18081
