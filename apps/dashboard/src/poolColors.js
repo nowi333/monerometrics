@@ -17,6 +17,7 @@ export const POOL_COLORS = {
   'monerohash.com': '#7dd3fc',
   'skypool.org': '#0284c7',
   'qubic': '#7c2d12',
+  'pool.mach.engineering': '#0ea5e9',
   'unknown': '#6b7280',
 }
 
