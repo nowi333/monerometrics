@@ -93,6 +93,7 @@ def test_mempool_percentile_uses_the_value_on_display(monkeypatch):
     r = asyncio.run(main._mempool('7d'))
     assert r.current == 34 and r.stats.current == 34 and r.stats.percentile == 68
     assert r.points[10].tx_max == 30
+    assert (r.stats.minimum, r.stats.maximum) == (0, 147)
     assert all('2026-07-19' in q for q in conn.sql if 'WHERE' in q)
 
 

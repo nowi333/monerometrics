@@ -165,7 +165,7 @@ async def network_hashrate(window: SeriesWindow = "30d") -> dict:
 
 @mcp.tool(annotations=READ_ONLY)
 async def network_blocktime(window: SeriesWindow = "24h") -> dict:
-    """Time series of the actual time between consecutive canonical blocks, in seconds (target 120 s), with avg_delta, median_delta, min_delta and max_delta over every interval of the window. One point per block up to 30d (past 1500 points, the shortest and longest of each slice are kept), then one six-hour or daily average per point.
+    """Time series of the actual time between consecutive canonical blocks, in seconds (target 120 s), with avg_delta, median_delta, min_delta and max_delta over the whole window (negative intervals are left out of the extremes). One point per block up to 30d (past 1500 points, the shortest and longest of each slice are kept), then one six-hour or daily average per point.
 
     Use this to spot unusually slow or fast block production, e.g. around a hashrate shift or selfish-mining episode.
     """

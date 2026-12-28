@@ -3,6 +3,14 @@
 Changes visible to users of the public API, newest first. The running version
 is reported by `GET /info`.
 
+## 0.38.1 - 2026-12-28
+
+- `GET /network/mempool`: `minimum` and `maximum` in `stats` are the extremes of
+  the readings, no longer those of the averages.
+- `GET /network/blocktime`: documented what `min_delta` and `max_delta` cover.
+  Miners set block timestamps, so some intervals are negative; these are left
+  out. Past `30d`, intervals are measured between blocks sorted by timestamp.
+
 ## 0.38.0 - 2026-12-28
 
 Every published figure was recomputed from another source. These were wrong or

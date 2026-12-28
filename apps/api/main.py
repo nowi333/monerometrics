@@ -1996,10 +1996,13 @@ async def _mempool(window: str) -> MempoolResponse:
     rows = sorted(rows, key=lambda r: r['bucket'])
     points = [MempoolPoint(bucket=r['bucket'], tx_count=r['tx_count'] or 0, tx_min=r['tx_min'], tx_max=r['tx_max'])
               for r in rows]
+    stats = series_stats([p.tx_count for p in points], [int(p.bucket.timestamp()) for p in points], current=current)
+    if stats:
+        # Les extremes sont ceux des releves : ceux des moyennes contredisaient
+        # les points (287 contre 323 sur la meme journee).
+        stats = stats.model_copy(update={'minimum': min(r['tx_min'] for r in rows), 'maximum': max(r['tx_max'] for r in rows)})
     return MempoolResponse(
-        window=window, bucket_size=(step if isinstance(step, str) else f'{step} seconds'), current=current or 0, points=points,
-        stats=series_stats([p.tx_count for p in points],
-                           [int(p.bucket.timestamp()) for p in points], current=current))
+        window=window, bucket_size=(step if isinstance(step, str) else f'{step} seconds'), current=current or 0, points=points, stats=stats)
 
 @app.get('/network/emission', response_model=EmissionResponse)
 async def network_emission(window: str=Query('30d', pattern=WINDOW_REGEX)):

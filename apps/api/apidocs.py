@@ -39,7 +39,7 @@ ROUTES = {
     ('get', '/network/hashrate'): ('Network', 'Hashrate history',
         'Network hashrate over the window, cut into about 300 points.', '/network/hashrate?window=7d'),
     ('get', '/network/blocktime'): ('Network', 'Block time history',
-        'Time between consecutive canonical blocks over the window. The target is 120 seconds. Up to 30 days each point is one interval, and past 1500 points only the shortest and longest of each slice are kept; from 90 days each point is a daily or six-hour average. `avg_delta`, `median_delta`, `min_delta` and `max_delta` always cover every interval.',
+        'Time between consecutive canonical blocks over the window. The target is 120 seconds. Up to 30 days each point is one interval, and past 1500 points only the shortest and longest of each slice are kept; from 90 days each point is a daily or six-hour average. `avg_delta`, `median_delta`, `min_delta` and `max_delta` cover the whole window, not only the points returned; negative intervals, possible because miners set the timestamps, are left out of the extremes.',
         '/network/blocktime?window=24h'),
     ('get', '/network/mempool'): ('Network', 'Mempool history',
         'Transactions waiting in the mempool of our node: average, lowest and highest of each bucket. Recorded since 19 July 2026, with three gaps (27 July, 21 to 24 August, 26 to 28 September).',
