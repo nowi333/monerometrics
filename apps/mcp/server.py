@@ -5,6 +5,7 @@ from typing import Annotated
 
 import httpx
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
@@ -66,8 +67,9 @@ _client = httpx.AsyncClient(
 )
 
 
-class ApiError(Exception):
-    pass
+class ApiError(ToolError):
+    """Erreur dont le message est destine au client : le SDK masque les autres
+    derriere un « Error executing tool » qui n'explique rien."""
 
 
 def _check(r: httpx.Response, path: str) -> dict:
@@ -100,7 +102,7 @@ async def _post(path: str, body: dict):
 
 def _one_of(value: str, allowed: tuple, name: str) -> str:
     if value not in allowed:
-        raise ValueError(f"{name} must be one of {', '.join(allowed)}")
+        raise ApiError(f"{name} must be one of {', '.join(allowed)}")
     return value
 
 
@@ -117,7 +119,7 @@ async def network_info() -> dict:
 async def price() -> dict:
     """Current XMR price in one call: the centralized spot (CoinGecko, Kraken fallback) and the Haveno peer-to-peer quote on both sides.
 
-    Returns the best offer and the amount-weighted average on each side, resting depth, offer counts and round_trip_cost_pct, the cost of buying XMR and selling it straight back (an upper bound, usually far above the headline premium). Use this for "what does XMR cost now". For the premium history use haveno_premium; for individual price levels use haveno_book. Takes no arguments.
+    premium_pct is the median premium of the Haveno trades of the last 7 days (haveno_usd is the spot price with that premium applied, an estimate); ask_premium_pct is what the cheapest offer costs now. Also returns the best offer and the amount-weighted average on each side, resting depth, offer counts and round_trip_cost_pct, the cost of buying XMR and selling it straight back (an upper bound, usually far above the headline premium). Use this for "what does XMR cost now". For the premium history use haveno_premium; for individual price levels use haveno_book. Takes no arguments.
     """
     return await _get("/price")
 
@@ -154,7 +156,7 @@ async def haveno_payment_methods(window: MethodWindow = "180d", currency: Curren
 
 @mcp.tool(annotations=READ_ONLY)
 async def network_hashrate(window: SeriesWindow = "30d") -> dict:
-    """Time series of the Monero network hashrate in H/s, derived from difficulty / 120 s target, bucketed to about 300 points per window.
+    """Time series of the Monero network hashrate in H/s, derived from difficulty / 120 s target. One point per block for 1h and 24h, about 350 averaged points up to 1y, one per day for 5y.
 
     Use this for hashrate trends; for the current value only, use network_info.
     """
@@ -163,7 +165,7 @@ async def network_hashrate(window: SeriesWindow = "30d") -> dict:
 
 @mcp.tool(annotations=READ_ONLY)
 async def network_blocktime(window: SeriesWindow = "24h") -> dict:
-    """Time series of the actual time between consecutive canonical blocks, in seconds (target 120 s), one point per block, capped at 1500 points.
+    """Time series of the actual time between consecutive canonical blocks, in seconds (target 120 s), with avg_delta, median_delta, min_delta and max_delta over every interval of the window. One point per block up to 30d (past 1500 points, the shortest and longest of each slice are kept), then one six-hour or daily average per point.
 
     Use this to spot unusually slow or fast block production, e.g. around a hashrate shift or selfish-mining episode.
     """
@@ -172,9 +174,9 @@ async def network_blocktime(window: SeriesWindow = "24h") -> dict:
 
 @mcp.tool(annotations=READ_ONLY)
 async def network_mempool(window: SeriesWindow = "24h") -> dict:
-    """Time series of the mempool size: number of transactions waiting to be mined.
+    """Time series of the mempool size: number of transactions waiting to be mined, as the average, lowest and highest of each bucket.
 
-    Use this for congestion trends; for the current count only, use network_info. This series is observed live and cannot be rebuilt, so it starts when monitoring began.
+    Use this for congestion trends; for the current count only, use network_info. This series is observed live and cannot be rebuilt, so it starts on 19 July 2026.
     """
     return await _get("/network/mempool", {"window": _one_of(window, SERIES_WINDOWS, "window")})
 
@@ -221,7 +223,7 @@ async def recent_orphans(
 
 @mcp.tool(annotations=READ_ONLY)
 async def pool_distribution(window: AggWindow = "24h") -> dict:
-    """Share of blocks mined by each pool over a window, plus the largest pool's share, the top-two combined share and the Nakamoto coefficient (fewest pools controlling over 50% of blocks).
+    """Share of blocks mined by each pool over a window, plus the largest pool's share and the Nakamoto coefficient (fewest pools controlling over 50% of blocks).
 
     Use this to assess mining centralization. Unattributed blocks stay in the denominator but are credited to no pool, so the coefficient is an upper bound. For how each attribution was established, use chain_provenance.
     """
@@ -254,7 +256,7 @@ async def get_block(hash: Hash64) -> dict:
     """
     h = hash.strip().lower()
     if len(h) != 64 or any(c not in "0123456789abcdef" for c in h):
-        raise ValueError("hash must be a 64-character hex block hash; use search_block to look up a height")
+        raise ApiError("hash must be a 64-character hex block hash; use search_block to look up a height")
     return await _get(f"/chain/block/{h}")
 
 
@@ -274,7 +276,7 @@ async def search_block(
         canonical = next((b for b in blocks if b["height"] == height and b.get("is_canonical")), None)
         orphans = [b for b in blocks if b["height"] == height and not b.get("is_canonical")]
         if not canonical:
-            raise ValueError(f"no canonical block at height {height} (tip is {window.get('tip_height')})")
+            raise ApiError(f"no canonical block at height {height} (tip is {window.get('tip_height')})")
         detail = await _get(f"/chain/block/{canonical['hash']}")
         detail["is_canonical"] = True
         detail["orphans_at_height"] = orphans
@@ -282,7 +284,7 @@ async def search_block(
     h = q.lower()
     if len(h) == 64 and all(c in "0123456789abcdef" for c in h):
         return await _get(f"/chain/block/{h}")
-    raise ValueError("query must be a block height (number) or a 64-character hex hash")
+    raise ApiError("query must be a block height (number) or a 64-character hex hash")
 
 
 @mcp.tool(annotations=READ_ONLY)
@@ -293,7 +295,7 @@ async def lookup_transaction(tx_hash: Hash64) -> dict:
     """
     h = tx_hash.strip().lower()
     if len(h) != 64 or any(c not in "0123456789abcdef" for c in h):
-        raise ValueError("tx_hash must be 64 hex characters")
+        raise ApiError("tx_hash must be 64 hex characters")
     return await _post("/chain/search", {"query": h})
 
 
