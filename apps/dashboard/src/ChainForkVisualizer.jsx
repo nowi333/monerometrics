@@ -36,7 +36,8 @@ const CHUNK = 250
 const POLL_LIMIT = 70
 const BUFFER = 45
 const MAX_VISIBLE = 280
-const COVERAGE_START = 3490000
+// Premier bloc releve en direct (19 juillet 2026) : ni orphelin ni reorg avant.
+const COVERAGE_START = 3721140
 
 const chunkToFor = (h, tip) => {
   const to = (Math.floor(h / CHUNK) + 1) * CHUNK - 1

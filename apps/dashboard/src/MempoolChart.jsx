@@ -19,14 +19,16 @@ export default function MempoolChart() {
   return (
     <TimeSeriesChart
       title={t('charts.mempoolTitle')}
+      subtitle={t('charts.mempoolSince')}
+      infoText={t('info.mempool')}
       color="#06b6d4"
       windows={['1h', '24h', '7d', '30d', '90d', '1y', '5y']}
       defaultWindow="24h"
       fetcher={(w) => api.networkMempool(w)}
-      mapPoints={(d, w) => d.points.map(p => ({ y: p.tx_count, label: fmtLabel(p.bucket, w), full: fmtFull(p.bucket) }))}
+      mapPoints={(d, w) => d.points.map(p => ({ y: p.tx_count, lo: p.tx_min, hi: p.tx_max, label: fmtLabel(p.bucket, w), full: fmtFull(p.bucket) }))}
       format={(v) => `${Math.round(v)} ${t('kpi.txs')}`}
       currentValue={(d) => d.current}
-      context={(d) => <ContextStrip stats={d.stats} format={(v) => `${Math.round(v)} tx`} />}
+      context={(d) => <ContextStrip neutral stats={d.stats} format={(v) => `${Math.round(v)} tx`} />}
       apiPath={(w) => `/network/mempool?window=${w}`}    />
   )
 }

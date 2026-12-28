@@ -173,8 +173,7 @@ Deployed by the `tor` Ansible role (`config/ansible/roles/tor/`).
 
 The platform runs on **Hetzner Cloud** (Nuremberg) as two Ubuntu 24.04 servers on a private
 network, each behind its own firewall. Neither exposes SSH to the internet: administration goes
-only over a **Tailscale** (WireGuard) mesh joined by both servers, and Grafana is reachable over
-Tailscale only. Backups are **paused**: the tooling (Restic, encrypted,
+only over a **Tailscale** (WireGuard) mesh joined by both servers. Backups are **paused**: the tooling (Restic, encrypted,
 see [`k8s/monerometrics/BACKUP-PRA.md`](k8s/monerometrics/BACKUP-PRA.md)) stays in the repository,
 but no scheduled backup runs today.
 
@@ -187,7 +186,7 @@ flowchart TB
         K3s["k3s 10.0.0.30 + data volume<br/>firewall: no inbound (P2P 18080 only)"]
         Edge -->|"private network"| K3s
     end
-    Mesh["Tailscale mesh<br/>(admin SSH · kubectl · Grafana)"]
+    Mesh["Tailscale mesh<br/>(admin SSH · kubectl)"]
     Mesh --- Edge
     Mesh --- K3s
 ```
@@ -204,7 +203,7 @@ server only added cost. Tailscale's own SSH is disabled; plain OpenSSH with keys
 so access never depends on a browser re-validation. Both hops run HTTP/2
 with the WAF active. Everything is Infrastructure-as-Code: Hetzner and Cloudflare resources via
 **Terraform**, server configuration and CIS-aligned hardening via **Ansible**, images published to
-GHCR. Supervision with **Prometheus + Grafana**, with alert rules on indexing, node sync, disk and
+GHCR. Supervision with **Prometheus**, with alert rules on indexing, node sync, disk and
 failing workloads. The backup tooling (**Restic**) is kept but paused.
 
 **Secrets.** The cluster is provisioned with **OpenBao** (a free fork of Vault) and the manifests
@@ -227,12 +226,12 @@ Hetzner list prices, monthly cap, including 20 % VAT:
 Cloudflare, Let's Encrypt, Tailscale and GitHub Actions are on free tiers.
 
 The [cryptography research watch](#cryptography-research-watch) adds the Anthropic API, billed per
-token. The filter keeps about **25 papers a month** (measured over 30 days), and one reading costs
+token. The filter kept about **160 papers and discussions in December 2026**, and one reading costs
 **about $0.02 to $0.03** with Claude Opus 5.5 at low effort ($4 per million input tokens, $20 per
 million output; a reading is roughly 1,500 tokens in and under 1,000 out). That puts it at
-**about $1 a month**, $3 to $5 in a month of heavy publishing, under a spending cap set on the
-Anthropic account. The worker exports `monerometrics_research_tokens_total{kind}` so the actual
-spend can be followed in Grafana.
+**about $4 a month**, so roughly 40 € with the servers, under a spending cap set on the Anthropic
+account. The worker exports `monerometrics_research_tokens_total{kind}` so the actual spend can be
+followed in Prometheus.
 
 The volume is the item that moves, and the chain drives it, not indexing. The pruned Monero
 blockchain takes **106 GB**; the entire indexed database, 3.77 M blocks and every time series, takes
@@ -410,9 +409,10 @@ P2Pool runs three sidechains (main/mini/nano); all three are polled and collapse
 
 ### What stays unattributable, and why
 
-About a fifth of blocks end up `unknown` (**21.9 % over the last 7 days**, against **45.8 % proven
+Some blocks end up `unknown` (**6.4 % over the 7 days to 28 December 2026**, against **46.4 % proven
 cryptographically** and the rest claimed by a pool API or inferred), and that number is reported
-as-is rather than smoothed over. The reasons are structural:
+as-is rather than smoothed over. The current split is on
+[`/chain/provenance`](https://api.monerometrics.net/chain/provenance). The reasons are structural:
 
 - **Qubic stopped publishing view keys** after April 2026, and publishes no block list.
 - **Pool history is only as deep as each pool's list.** nanopool before June 2026, c3pool and
@@ -423,8 +423,8 @@ as-is rather than smoothed over. The reasons are structural:
 - **Very recent blocks** may be genuinely unattributable for a few minutes, unless the pool provides
   a view key, in which case they are proven immediately.
 
-Every public tracker hits this same ceiling; comparable sites report an even larger unknown share.
-Shrinking that fifth is the main open work on the project.
+Unattributed blocks are credited to no pool, so the Nakamoto coefficient is a **ceiling**: if some of
+them belong to a pool already counted, the true figure is lower, never higher.
 
 ### Merge mining
 
@@ -520,8 +520,10 @@ high-availability plan below cheap.
 
 Two series are the exception and cannot be rebuilt: **mempool snapshots** and **reorgs**. Once
 transactions are mined, nothing on-chain says how many were pending an hour ago, and a discarded
-block exists in no explorer. Both start the day this observatory began watching, and are kept
-rather than pruned for that reason.
+block exists in no explorer. Both start on **19 July 2026** (block 3,721,140), when this observatory
+began watching, and are kept rather than pruned for that reason. The mempool series has gaps on
+27 July, 21 to 24 August and 26 to 28 September. Orphans settled within seconds are only caught
+since 23 September 2026; before that, about one in four was recorded.
 
 ## API reference
 

@@ -61,9 +61,11 @@ Two passes run on every poll (every 30 seconds).
   including those that never became canonical. The node keeps these blocks across
   restarts and accepts inbound peers, which widens what it sees.
 
-Both only work in real time: reorgs and orphans are captured from the moment live
-indexing began, and cannot be reconstructed for the distant past, since the network only
-retains the winning chain. Orphan counts reflect what one node observed; another node may
+Both only work in real time: reorgs and orphans are captured since 19 July 2026 (block
+3,721,140), and cannot be reconstructed for the distant past, since the network only
+retains the winning chain. Orphans settled within seconds are only caught since
+23 September 2026; before that, about one in four was recorded, so the months before
+October 2026 cannot be compared with the next ones. Orphan counts reflect what one node observed; another node may
 have seen a few competing blocks this one did not.
 
 ## How mining-pool attribution works
@@ -76,13 +78,14 @@ Attribution is verified, not guessed. In order of strength:
    mathematical proof that the pool mined the block, verifiable by anyone with the
    pool's public address and view key. This works retroactively for as long as the
    pool used that address.
-2. Public pool block lists (self-reported): many pools expose an API listing the
+2. P2Pool sidechain proof (cryptographic): P2Pool derives each coinbase key from public
+   sidechain data. A block is P2Pool's when that key matches the one written in the block
+   and its merge-mining tag commits to the same sidechain state. Checked on our own node.
+3. Public pool block lists (self-reported): many pools expose an API listing the
    blocks they found (height and hash). monerometrics cross-references these. This is
-   trustworthy to the extent the pool's own API is honest, and ranks below view-key
-   proof.
-3. p2pool detection (structural): p2pool pays all its miners directly in the coinbase,
-   so a p2pool block has many coinbase outputs instead of one. That structure is a
-   reliable fingerprint for p2pool blocks after its launch.
+   trustworthy to the extent the pool's own API is honest, and ranks below proof.
+4. Coinbase fingerprint (inferred): used only for Kryptex blocks its public list no longer
+   shows, and audited against that list every six hours.
 
 Blocks that match none of the above are reported as unknown, never guessed. Solo
 miners and pools without a public key or block list legitimately stay unknown. Deep
@@ -90,7 +93,7 @@ historical blocks (before pools existed or before they published keys) are shown
 header-only history: real height, hash and timestamp, but no pool attribution and no
 past-fork data.
 
-Each attributed block carries a source tag: viewkey_proof, pool_api,
+Each attributed block carries a source tag: viewkey_proof, sidechain_proof, pool_api,
 pool_api_unproven, or coinbase_heuristic, so the strength of every attribution is
 transparent.
 
@@ -107,9 +110,9 @@ offer size so that a tiny offer at an unrealistic price does not move the averag
 way a large one does. Cumulative depth at a given price is the sum of every offer at
 least that good, which is what the order-book panel draws as a staircase.
 
-round_trip_cost_pct is the average ask divided by the average bid, minus one: the cost
-of buying XMR and selling it straight back with the price unmoved. It runs at roughly
-three times the headline premium, because the two sides of this book are not
+round_trip_cost_pct is one minus the average bid divided by the average ask: the share lost
+when buying XMR and selling it straight back with the price unmoved. It runs well
+above the headline premium, because the two sides of this book are not
 symmetrical. It is deliberately built from the averages rather than the best offer on
 each side, so it should be read as an upper bound: a small trade that never leaves the
 first price level does better, a trade that walks the book does not.
@@ -121,7 +124,12 @@ irreversible rails (Zelle, cash by mail) sit near or below spot. Every one of th
 trades is equally non-KYC, so the spread between them is not the price of privacy.
 The reversible flag is our own classification, not a Haveno field.
 
-Limits: only the USD pair carries meaningful volume; Haveno offers are advertisements
+Haveno blurs the trades it publishes to protect traders, the price by up to 1% and the
+date by up to 48 hours: one trade is approximate, a median over many is meaningful.
+premium_pct in /price is the volume-weighted median premium of the last 7 days of trades.
+
+Limits: the order book followed here is XMR/USD, while EUR carries about as much traded
+volume; Haveno offers are advertisements
 with differing payment methods rather than a matched order book, so nothing executes
 automatically and the best bid can sit at or above the best ask; each offer carries a
 minimum size, so a deep price level is not necessarily reachable in small amounts; and
@@ -146,7 +154,7 @@ machine-readable description at /openapi.json.
 - GET /health — service liveness.
 - GET /network/info — current height, difficulty, hashrate, mempool size.
 - GET /network/hashrate?window=1h|24h|7d|30d|90d|1y|5y — network hashrate time series.
-- GET /network/blocktime?window=... — block-time variance time series.
+- GET /network/blocktime?window=... — time between blocks, with mean, median and extremes.
 - GET /network/mempool?window=... — mempool size time series.
 - GET /network/emission?window=... — block reward / emission time series.
 - GET /price — centralized spot (CoinGecko, Kraken fallback) plus both sides of the Haveno XMR/USD book: best and amount-weighted average offer on each side, resting depth, offer counts and round_trip_cost_pct.

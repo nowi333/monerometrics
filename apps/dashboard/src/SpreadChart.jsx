@@ -102,7 +102,7 @@ export default function SpreadChart() {
         )
       }}
       emptyText={t('charts.spreadCollecting')}
-      context={(d) => <ContextStrip lowerIsBetter stats={d.stats} format={(v) => pct(v)} />}
+      context={(d) => <ContextStrip lowerIsBetter points stats={d.stats} format={(v) => pct(v)} />}
       footer={(d) => (
         <>
           <span>

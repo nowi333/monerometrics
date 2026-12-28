@@ -31,8 +31,12 @@ function Cell({ label, value, sub, color, info }) {
  * Le panneau ne l'affiche pas quand l'API renvoie `stats: null`, c'est-a-dire
  * quand la serie est trop courte : un percentile sur quelques points aurait
  * l'air autoritaire sans rien signifier.
+ *
+ * `points` : la serie est deja en %, sa variation s'exprime donc en points. Un
+ * pourcentage de pourcentage affichait « +478 % » pour un aller-retour passe de
+ * 2 a 11,6 %. `neutral` : ni hausse ni baisse n'est une bonne nouvelle.
  */
-export default function ContextStrip({ stats, format = (v) => v, signed = null, lowerIsBetter = false }) {
+export default function ContextStrip({ stats, format = (v) => v, lowerIsBetter = false, neutral = false, points = false }) {
   const { t, i18n } = useTranslation()
   if (!stats || stats.percentile == null) return null
 
@@ -42,8 +46,10 @@ export default function ContextStrip({ stats, format = (v) => v, signed = null, 
     : days >= 360 ? t('ctx.spanYear')
     : t('ctx.spanDays', { count: Math.max(1, Math.round(days)) })
 
-  const pct = (v) => (v == null ? '—' : `${v > 0 ? '+' : ''}${v.toFixed(1)}%`)
-  const sig = signed || pct
+  const change = points ? stats.change : stats.change_pct
+  const changeText = change == null ? null
+    : `${change > 0 ? '+' : ''}${points ? t('ctx.points', { value: change.toFixed(1) }) : `${change.toFixed(1)}%`}`
+  const good = lowerIsBetter ? change <= 0 : change >= 0
 
   return (
     <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(146px,1fr))] [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1 gap-px mt-4 rounded-lg overflow-hidden border"
@@ -65,10 +71,10 @@ export default function ContextStrip({ stats, format = (v) => v, signed = null, 
         <Cell label={t('ctx.deviation')} info={t('ctx.deviationInfo')} value={`${stats.z_robust > 0 ? '+' : ''}${stats.z_robust.toFixed(1)}σ`}
           sub={t('ctx.deviationSub', { median: format(stats.median) })} />
       )}
-      {stats.change_pct != null && (
-        <Cell label={span ? t('ctx.changeOver', { span }) : t('ctx.change')} info={t('ctx.changeInfo')} value={sig(stats.change_pct)}
-          sub={stats.change_pct > -100 ? t('ctx.changeSub', { from: format(stats.current / (1 + stats.change_pct / 100)) }) : null}
-          color={(lowerIsBetter ? stats.change_pct <= 0 : stats.change_pct >= 0) ? 'var(--color-success)' : 'var(--color-danger)'} />
+      {change != null && (
+        <Cell label={span ? t('ctx.changeOver', { span }) : t('ctx.change')} info={t('ctx.changeInfo')} value={changeText}
+          sub={stats.first != null ? t('ctx.changeSub', { from: format(stats.first) }) : null}
+          color={neutral ? null : good ? 'var(--color-success)' : 'var(--color-danger)'} />
       )}
       <Cell label={t('ctx.range')} info={t('ctx.rangeInfo')} value={format(stats.maximum)}
         sub={t('ctx.rangeSub', { min: format(stats.minimum) })} />

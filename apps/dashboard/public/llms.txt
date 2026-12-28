@@ -9,7 +9,8 @@ monerometrics runs its own Monero node, indexes every block as it arrives, and
 detects chain reorganizations by re-checking a rolling window of recent blocks
 against the node. Mining-pool attribution is verified, not guessed: where a pool
 publishes its wallet view key, the coinbase output is checked cryptographically
-(view-key proof); attribution is also cross-checked against the pools' own public
+(view-key proof), and P2Pool blocks are checked against its public sidechain;
+attribution is also cross-checked against the pools' own public
 block lists, never inferred from a pool's self-reported hashrate. Blocks matching
 no known pool are reported as `unknown`.
 
@@ -32,17 +33,17 @@ No account, no API key, no rate-limit tiers, no tracking, no ads.
 - [Health](https://api.monerometrics.net/health): service liveness
 - [Network info](https://api.monerometrics.net/network/info): height, difficulty, hashrate, mempool
 - [Network hashrate](https://api.monerometrics.net/network/hashrate): time series, window=1h|24h|7d|30d|90d|1y|5y
-- [Block time](https://api.monerometrics.net/network/blocktime): block-time variance time series
-- [Mempool](https://api.monerometrics.net/network/mempool): mempool size time series
+- [Block time](https://api.monerometrics.net/network/blocktime): time between blocks, with mean, median and extremes
+- [Mempool](https://api.monerometrics.net/network/mempool): transactions waiting, recorded since 19 July 2026
 - [Emission](https://api.monerometrics.net/network/emission): block reward time series
-- [Reorgs](https://api.monerometrics.net/reorgs): detected chain reorganizations
+- [Reorgs](https://api.monerometrics.net/reorgs): chain reorganizations detected since 19 July 2026
 - [Reorg stats](https://api.monerometrics.net/reorgs/stats): reorg counts, depth, affected transactions
 - [Recent orphans](https://api.monerometrics.net/orphans/recent): recent orphan blocks
 - [Chain window](https://api.monerometrics.net/chain/window): canonical blocks in a height range
 - [Fork window](https://api.monerometrics.net/chain/fork-window): canonical chain plus competing orphan blocks
 - [Pool distribution](https://api.monerometrics.net/pools/distribution): mining-pool shares, largest-pool share, Nakamoto coefficient
 - [Pool sources](https://api.monerometrics.net/pools/sources): reachability of each pool API used for attribution
-- [Price](https://api.monerometrics.net/price): centralized spot plus both sides of the Haveno book, with the round-trip cost
+- [Price](https://api.monerometrics.net/price): centralized spot, both sides of the Haveno book, and the median premium of the last 7 days of trades
 - [Premium over time](https://api.monerometrics.net/price/spread): Haveno bids and asks against spot, sampled every 10 minutes
 - [Order book](https://api.monerometrics.net/haveno/book): the live Haveno XMR/USD book, price levels with cumulative depth, payment methods and a reversible flag
 - [Premium by payment method](https://api.monerometrics.net/haveno/methods): executed Haveno trades grouped by payment rail

@@ -84,7 +84,7 @@ export default function TimeSeriesChart({
   fetcher, mapPoints, format, currentValue, fill = true, referenceY = null, yMax = null, emptyText = null,
   extraSeries = null, seriesLabel = null, footer = null, bandFill = false, headlineExtra = null, subtitle = null, showLegend = null, showChange = true, hoverReadout = true,
   headlineClass = 'text-2xl', context = null, apiPath = null, ranger = true,
-  showStats = true, plotHeight = 240,
+  showStats = true, plotHeight = 240, average = null,
 }) {
   const { t } = useTranslation()
   const [window_, setWindow] = useState(defaultWindow)
@@ -213,8 +213,14 @@ export default function TimeSeriesChart({
   const keep = decimate(ys, Math.max(200, Math.min(1000, typeof window !== 'undefined' ? window.innerWidth : 800)))
   const shown = keep ? keep.map(i => visible[i]) : visible
   const pick = (arr) => (keep ? keep.map(i => arr[i]) : arr)
+  // Un point peut resumer une tranche : `lo` et `hi` portent alors ses extremes, et
+  // `average(data, visibles, zoomed)` la vraie moyenne quand les points n'y suffisent pas.
   const stats = ys.length
-    ? { min: Math.min(...ys), max: Math.max(...ys), avg: ys.reduce((a, b) => a + b, 0) / ys.length }
+    ? {
+        min: Math.min(...visible.map(p => p.lo ?? p.y)),
+        max: Math.max(...visible.map(p => p.hi ?? p.y)),
+        avg: average?.(data, visible, zoomed) ?? ys.reduce((a, b) => a + b, 0) / ys.length,
+      }
     : null
   const allYs = useMemo(() => points.map(p => p.y), [points])
   const current = allYs.length ? (currentValue ? currentValue(data, allYs) : allYs[allYs.length - 1]) : null
