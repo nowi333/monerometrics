@@ -39,6 +39,7 @@ const WATCH = ['volume', 'netflow', 'depth', 'cost', 'large', 'health']
 const ST = {
   done: { c: 'var(--color-success)', bg: 'var(--color-success-bg)', b: 'var(--color-success-border)' },
   now: { c: 'var(--color-accent)', bg: 'rgba(255,102,0,0.10)', b: 'var(--color-accent)' },
+  halted: { c: 'var(--color-warn)', bg: 'color-mix(in srgb, var(--color-warn) 12%, transparent)', b: 'var(--color-warn)' },
   next: { c: 'var(--color-dim)', bg: 'transparent', b: 'var(--color-border-strong)' },
 }
 
@@ -51,11 +52,11 @@ function Step({ i, state, title, meta, bar, unseen, children }) {
       <span className="absolute left-[13px] top-7 bottom-0 w-px last:hidden" style={{ background: 'var(--color-border)' }} aria-hidden="true" />
       <span className="absolute left-0 top-0 w-7 h-7 rounded-full inline-flex items-center justify-center text-xs font-semibold"
         style={{ color: s.c, background: s.bg, border: `1.5px ${state === 'next' ? 'dashed' : 'solid'} ${s.b}` }} aria-hidden="true">
-        {state === 'done' ? '✓' : i}
+        {state === 'done' ? '✓' : state === 'halted' ? '⏸\uFE0E' : i}
       </span>
       <div className="flex flex-wrap items-baseline gap-x-2">
         <span className="text-sm font-medium" style={{ color: state === 'next' ? 'var(--color-text-secondary)' : 'var(--color-text)' }}>{title}</span>
-        <span className="text-[10px] uppercase tracking-wide" style={{ color: s.c }}>{t(unseen ? 'thorchain.unseen' : `thorchain.${state}`)}</span>
+        <span className="text-[10px] uppercase tracking-wide" style={{ color: s.c }}>{t(unseen && state !== 'halted' ? 'thorchain.unseen' : `thorchain.${state}`)}</span>
       </div>
       {meta && <div className="text-xs mt-0.5" style={{ color: 'var(--color-dim)' }}>{meta}</div>}
       {bar != null && (
@@ -97,11 +98,13 @@ export default function ThorchainSoon() {
   const raw = [!!up?.active, voted, voted, !!data?.inbound_address, !!data?.live]
   const done = raw.map((_, i) => raw.slice(i).some(Boolean))
   const cur = done.indexOf(false)
-  // Le scanner et le vote avancent ensemble : les deux sont en cours.
-  const state = i => (done[i] ? 'done' : i === cur || (cur === 1 && i === 2) ? 'now' : 'next')
   // Les reglages du reseau qui arretent Monero, quel que soit l'avancement des votes.
   const halts = Object.entries(data?.mimir || {})
     .filter(([k, v]) => k.toUpperCase().startsWith('HALT') && Number(v) > 0).map(([k]) => k)
+  const scannerHalted = !data?.live && halts.some(k => k.toUpperCase() === 'HALTSCANNERXMR')
+  // Le scanner et le vote avancent ensemble : les deux sont en cours. Un scanner
+  // que le reseau a arrete n'est pas « fait », meme si le vote est passe.
+  const state = i => (i === 1 && scannerHalted ? 'halted' : done[i] ? 'done' : i === cur || (cur === 1 && i === 2) ? 'now' : 'next')
   const fmt = n => Number(n).toLocaleString(lang)
 
   const steps = [
@@ -174,7 +177,7 @@ export default function ThorchainSoon() {
             <p className="text-sm leading-relaxed rounded-md border px-3 py-2 mb-4" role="status"
               style={{ borderColor: 'color-mix(in srgb, var(--color-warn) 45%, var(--color-border))', background: 'color-mix(in srgb, var(--color-warn) 10%, transparent)', color: 'var(--color-text-secondary)' }}>
               <strong style={{ color: 'var(--color-warn)' }}>{t('thorchain.pausedTitle')}</strong>{' '}
-              {t('thorchain.paused')} <span className="font-mono text-xs break-all">{halts.join(', ')}</span>
+              {t('thorchain.paused')} <span className="font-mono text-xs break-words">{halts.join(', ')}</span>
             </p>
           )}
           <ol>

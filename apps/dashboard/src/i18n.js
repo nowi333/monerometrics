@@ -152,6 +152,7 @@ i18n
           'thorchain.s.upgradeVote': "Approved by {{pct}}% of nodes",
           'thorchain.s.poolMeta': "{{xmr}} XMR in the pool",
           'thorchain.done': "done",
+          'thorchain.halted': 'paused',
           'thorchain.now': "in progress",
           'thorchain.next': "to come",
           'thorchain.watchLead': "Once live, tracked here:",
@@ -708,7 +709,7 @@ i18n
 
 
           'info.mempool': 'Number of unconfirmed transactions waiting in the mempool of our node. The curve is the average of each slice; the minimum and maximum below are the real extremes. Limits: one node’s view, recorded since 19 July 2026, with gaps from 21 to 24 August and 26 to 28 September.',
-          'info.blocktime': 'Time elapsed between consecutive canonical blocks. Monero targets 120s. Finding a block is a matter of chance, so intervals vary a lot even when the hashrate does not move: many are short, a few are very long, and the average sits well above the median. The KPI tile shows the median, this panel the average, and both are correct. A minimum of 0s is genuine: block timestamps are set by miners within a tolerance, so a handful of intervals come out null or negative. The curve is cut at 1200s to stay readable, the maximum below is not. Limit: up to 30 days here, longer windows are in the API.',
+          'info.blocktime': 'Time elapsed between consecutive canonical blocks. Monero targets 120s. Finding a block is a matter of chance, so intervals vary a lot even when the hashrate does not move: many are short, a few are very long, and the average sits well above the median. The KPI tile shows the median, this panel the average, and both are correct. A minimum of 0s is genuine: block timestamps are set by miners within a tolerance, so a handful of intervals come out null, or negative and left out of the curve. The curve is cut at 1200s to stay readable, the maximum below is not. Limit: up to 30 days here, longer windows are in the API.',
           'info.pools': 'Share of canonical blocks mined per pool over the window, a decentralization indicator. A block is tied to a pool by cryptographic proof when the pool allows it, otherwise by the pool’s public block list. Limit: blocks matching nothing (solo miners, private or untracked pools) appear as unknown and stay in the total. The context strip compares the largest share with the past year over the same duration.',
           'info.nakamoto': 'Minimum number of identified mining pools that together control more than 50% of recently mined blocks. Lower means more centralized: a single pool above 50% is the 51% risk. Unattributed blocks stay in the denominator but are credited to no pool, so the figure is a ceiling: if those blocks belong to pools already listed, the true coefficient can only be lower, never higher.',
           'info.reorgs': 'Reorganizations are events where the chain replaces recently accepted blocks with a competing longer branch. Counted over 24h, 7 days, 30 days, 90 days and since monitoring began. Limit: only reorgs observed since this node started indexing are recorded.',
