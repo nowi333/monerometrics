@@ -13,7 +13,11 @@ l'etat precedent. Il ecrit une alerte quand quelque chose change de palier :
   Monero, une fois relu (les notes hautes attendent la relecture humaine).
 
 Une alerte ne part qu'au changement de palier : un pool qui reste a 45 % pendant
-une semaine en donne une, pas deux mille. L'etat retenu vit dans `alert_state`.
+une semaine en donne une, pas deux mille. Pour les pools, le nouveau palier doit
+en plus tenir HOLD secondes : la part sur 24 h oscille autour du seuil, et sur
+161 jours le coefficient a change 312 fois a chaud contre 22 fois ainsi. On
+compare toujours au dernier palier annonce, jamais au dernier vu : un abonne ne
+reste donc pas sur une alerte qui n'est plus vraie. L'etat vit dans `alert_state`.
 
 Les webhooks recoivent un POST JSON signe (HMAC-SHA256 du corps avec le secret
 remis a l'inscription). Le worker voit la base, OpenBao et le RPC complet de
@@ -50,6 +54,10 @@ ORPHAN_SIGMA = 3.0
 MIN_BLOCKS = 300
 RESEARCH_MIN_LEVEL = 2
 RESEARCH_LEVELS = {2: 'moderate', 3: 'high', 4: 'critical'}
+# Duree pendant laquelle un nouveau palier doit tenir avant d'etre annonce. Le
+# plus grave (un seul pool a la moitie des blocs) n'attend que 30 minutes.
+HOLD = 3 * 3600
+HOLD_CRITICAL = 1800
 MAX_FAILURES = 20
 TIMEOUT = 5.0
 
@@ -110,6 +118,21 @@ def orphan_spike(last_24h: int, previous_days: list[int]) -> bool:
     mean = statistics.fmean(previous_days)
     sd = statistics.pstdev(previous_days)
     return last_24h > mean + ORPHAN_SIGMA * max(sd, 1.0)
+
+
+def settle(sent: int, pending: str, level: int, now: int) -> tuple[bool, str]:
+    """Le palier `level` doit-il etre annonce, et quoi retenir d'ici la.
+
+    `sent` est le dernier palier annonce, `pending` le palier en attente et
+    l'heure ou il est apparu (« 1:1766563200 »), vide si rien n'attend.
+    """
+    if level == sent:
+        return False, ''
+    waiting, _, since = pending.partition(':')
+    if waiting != str(level):
+        return False, f'{level}:{now}'
+    held = now - int(since)
+    return held >= (HOLD_CRITICAL if level == 2 else HOLD), pending
 
 
 def pool_alert(prev: int, cur: int, pool: str, share: float, day: str):
@@ -209,6 +232,30 @@ def _insert(cur, alert: dict) -> bool:
     return cur.rowcount == 1
 
 
+def _sent_level(cur, kind: str) -> int:
+    """Dernier palier annonce, lu dans l'alerte elle-meme."""
+    cur.execute('SELECT data FROM alerts WHERE kind = %s ORDER BY id DESC LIMIT 1', (kind,))
+    row = cur.fetchone()
+    if not row:
+        return 0
+    data = json.loads(row[0]) if isinstance(row[0], str) else row[0]
+    return int(data['level']) if kind == 'pool_share' else nakamoto_level(int(data['coefficient']))
+
+
+def _level_change(cur, kind: str, level: int, build) -> int:
+    """Annonce le palier `level` s'il differe du dernier annonce et qu'il tient."""
+    sent = _sent_level(cur, kind)
+    publish, pending = settle(sent, _state(cur, f'{kind}_pending', ''), level, int(time.time()))
+    if publish:
+        # L'heure d'apparition identifie le changement : deux dans la meme
+        # journee sont deux alertes, un meme changement relu n'en fait qu'une.
+        n = _insert(cur, build(sent, pending.partition(':')[2]))
+        _set_state(cur, f'{kind}_pending', '')
+        return int(n)
+    _set_state(cur, f'{kind}_pending', pending)
+    return 0
+
+
 def detect(dsn: str) -> int:
     """Ecrit les nouvelles alertes, rend leur nombre."""
     new = 0
@@ -239,17 +286,13 @@ def detect(dsn: str) -> int:
             top, top_n = named[0]
             share = top_n * 100.0 / total
             lvl = pool_level(share)
-            a = pool_alert(int(_state(cur, 'pool_level', '0')), lvl, top, share, day)
-            if a:
-                new += _insert(cur, a)
-            _set_state(cur, 'pool_level', lvl)
+            new += _level_change(cur, 'pool_share', lvl,
+                                 lambda sent, since: pool_alert(sent, lvl, top, share, since))
 
             coef = nakamoto([n for _p, n in named], total)
             nlvl = nakamoto_level(coef)
-            a = nakamoto_alert(int(_state(cur, 'nakamoto_level', '0')), nlvl, coef, day)
-            if a:
-                new += _insert(cur, a)
-            _set_state(cur, 'nakamoto_level', nlvl)
+            new += _level_change(cur, 'nakamoto', nlvl,
+                                 lambda sent, since: nakamoto_alert(sent, nlvl, coef, since))
 
         # Veille : les articles relus depuis le dernier tour. Au premier tour on
         # part de maintenant, pour ne pas annoncer les anciens.

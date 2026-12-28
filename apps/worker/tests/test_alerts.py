@@ -64,3 +64,34 @@ def test_public_address_rejects_private(monkeypatch):
 
 def test_signature():
     assert alerts.sign('s', b'{}') == 'sha256=' + __import__('hmac').new(b's', b'{}', 'sha256').hexdigest()
+
+
+def replay(levels, step=300):
+    """Rejoue des paliers releves toutes les `step` secondes, rend les annonces."""
+    sent, pending, out = 0, '', []
+    for i, level in enumerate(levels):
+        publish, pending = alerts.settle(sent, pending, level, 1_000_000 + i * step)
+        if publish:
+            out.append((i, sent, level))
+            sent, pending = level, ''
+    return out
+
+
+def test_a_level_must_hold_before_it_is_announced():
+    hold = alerts.HOLD // 300
+    assert replay([0, 1, 0, 1, 0, 1] * 20) == []
+    assert replay([1] * (hold + 1)) == [(hold, 0, 1)]
+    assert replay([1] * hold) == []
+    # Le pire palier n'attend pas trois heures.
+    assert replay([2] * 7) == [(6, 0, 2)]
+
+
+def test_the_return_to_normal_is_always_announced():
+    # Le 24/12/2026 : descente annoncee, puis des allers-retours, puis un retour
+    # durable a 3 le meme jour, perdu par la cle « palier:jour ».
+    hold = alerts.HOLD // 300
+    out = replay([1] * (hold + 1) + [0, 1, 0, 1] + [0] * (hold + 1))
+    assert [(a, b) for _, a, b in out] == [(0, 1), (1, 0)]
+    a = alerts.nakamoto_alert(0, 1, 2, '1766563200')
+    b = alerts.nakamoto_alert(0, 1, 2, '1766606400')
+    assert a['dedup_key'] != b['dedup_key']

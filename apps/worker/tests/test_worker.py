@@ -165,3 +165,54 @@ def test_p2pool_sidechains_are_not_a_conflict(monkeypatch):
     h = 'c' * 64
     monkeypatch.setattr(pools, 'fetch_pool_blocks', lambda *a, **k: [(1, h)])
     assert pools.build_pool_index(None, 100) == {h: 'p2pool'}
+
+
+def _reattribute(monkeypatch, rows, blocks, index, admin='http://monerod:18083'):
+    """Joue une passe et rend les mises a jour ecrites et les hash demandes."""
+    asked = []
+
+    class Client:
+        def post(self, url, json=None, timeout=None):
+            key = json['params'].get('hash') or json['params']['height']
+            asked.append(key)
+            b = blocks.get(key)
+            return _Resp({'result': {'block_header': {'hash': b, 'height': 1, 'timestamp': 1},
+                                     'json': '{"miner_tx": {"vout": [{}], "extra": []}}'}} if b else
+                         {'error': {'message': 'not found'}})
+
+    class Cur(_Cur):
+        def fetchall(self):
+            return rows
+
+    class Conn(_Conn):
+        def cursor(self):
+            return Cur(self.log)
+
+    monkeypatch.setattr(indexer, 'MONEROD_ADMIN_URL', admin)
+    monkeypatch.setattr(indexer, '_proof_tried', {})
+    monkeypatch.setattr(indexer, '_pool_index', index)
+    monkeypatch.setattr(indexer.pool_proofs, 'identify_proof', lambda mt, ts=None: None)
+    monkeypatch.setattr(indexer.pool_proofs, 'kryptex_fingerprint', lambda mt, ts=None: False)
+    conn = Conn()
+    for _ in range(2):
+        indexer.reattribute_recent_unknown(Client(), conn, 10_000)
+    return [p for sql, p in conn.log if sql.startswith('UPDATE blocks')], asked
+
+
+def test_an_old_orphan_named_later_by_a_pool_is_attributed(monkeypatch):
+    h = 'c' * 64
+    updates, asked = _reattribute(monkeypatch, [(5, h, 'unknown', None, False)], {h: h}, {h: 'nanopool.org'})
+    assert updates[0] == ('nanopool.org', 'pool_api', None, h)
+    assert asked == [h]  # lu par son hash, une seule fois
+
+
+def test_an_orphan_the_node_lost_is_not_asked_again(monkeypatch):
+    h = 'd' * 64
+    updates, asked = _reattribute(monkeypatch, [(5, h, 'unknown', None, False)], {}, {h: 'nanopool.org'})
+    assert updates == [] and asked == [h]
+
+
+def test_a_height_that_changed_block_is_left_alone(monkeypatch):
+    h, other = 'e' * 64, 'f' * 64
+    updates, _ = _reattribute(monkeypatch, [(9_999, h, 'unknown', None, True)], {9_999: other}, {other: 'nanopool.org'})
+    assert updates == []

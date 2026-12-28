@@ -63,3 +63,16 @@ def test_orphan_turning_canonical_keeps_its_proof(conn):
     assert _row(conn) == ('supportxmr.com', 'viewkey_proof', '467Z', False)
     indexer._insert_canonical(conn, HDR, 'supportxmr.com', 'pool_api')
     assert _row(conn) == ('supportxmr.com', 'viewkey_proof', '467Z', True)
+
+
+def test_autovacuum_settings_are_applied_once(conn):
+    indexer.ensure_autovacuum(conn)
+    with conn.cursor() as cur:
+        cur.execute("SELECT reloptions FROM pg_class WHERE relname = 'blocks' AND relkind = 'r'")
+        assert 'autovacuum_vacuum_insert_threshold=2000' in cur.fetchone()[0]
+        cur.execute("SELECT xmin::text FROM pg_class WHERE relname = 'blocks' AND relkind = 'r'")
+        before = cur.fetchone()
+    indexer.ensure_autovacuum(conn)
+    with conn.cursor() as cur:
+        cur.execute("SELECT xmin::text FROM pg_class WHERE relname = 'blocks' AND relkind = 'r'")
+        assert cur.fetchone() == before

@@ -281,20 +281,27 @@ def reattribute_recent_unknown(client: httpx.Client, conn: psycopg.Connection,
     observers' lists. A block is refetched from our node when a list names it,
     or once per worker run otherwise. A result replaces the stored one only if
     its evidence is stronger, or equally strong and naming the same pool.
+
+    Orphans are read whatever their age: they are a handful, and a pool often
+    lists the block it lost long after the race.
     """
     with conn.cursor() as cur:
         cur.execute("""
-            SELECT height, hash, COALESCE(miner_pool, 'unknown'), pool_source FROM blocks
+            SELECT height, hash, COALESCE(miner_pool, 'unknown'), pool_source, is_canonical FROM blocks
             WHERE is_canonical = true
               AND (pool_source IS NULL OR pool_source IN ('pool_api_unproven', 'coinbase_heuristic', 'pool_api'))
               AND height >= %s
-            ORDER BY height DESC
+            UNION ALL
+            SELECT height, hash, COALESCE(miner_pool, 'unknown'), pool_source, is_canonical FROM blocks
+            WHERE NOT is_canonical
+              AND (pool_source IS NULL OR pool_source IN ('pool_api_unproven', 'coinbase_heuristic', 'pool_api'))
+            ORDER BY 1 DESC
             """, (tip - depth,))
         rows = cur.fetchall()
 
     changed = 0
     fetched = 0
-    for height, h, cur_pool, cur_source in rows:
+    for height, h, cur_pool, cur_source, canonical in rows:
         h = (h or '').lower()
         if cur_source == 'pool_api' and h not in pools.P2POOL_PROOFS:
             # Deja revendique : seule une preuve P2Pool peut encore l'ameliorer,
@@ -308,11 +315,15 @@ def reattribute_recent_unknown(client: httpx.Client, conn: psycopg.Connection,
         if fetched >= PROOF_BATCH:
             break
         try:
-            block = get_block_by_height(client, height)
+            block = get_block_by_height(client, height) if canonical else get_orphan(client, h)
         except Exception:
             continue
         fetched += 1
         _proof_tried[h] = state
+        # La hauteur a pu changer de bloc entre la requete et la lecture, et
+        # le noeud ne garde pas tous les orphelins.
+        if not block or (block['block_header']['hash'] or '').lower() != h:
+            continue
         pool, source, ref = detect_pool_full(block)
         if source is None or (pool, source) == (cur_pool, cur_source):
             continue
@@ -345,6 +356,16 @@ def get_block_by_height(client: httpx.Client, height: int) -> dict:
     if 'error' in data:
         raise RuntimeError(f"monerod error: {data['error']}")
     return data['result']
+
+def get_orphan(client: httpx.Client, block_hash: str) -> dict | None:
+    """Bloc hors de la chaine canonique : seule l'interface d'administration du
+    noeud le donne, par son hash, et seulement s'il l'a encore."""
+    if not MONEROD_ADMIN_URL:
+        return None
+    payload = {'jsonrpc': '2.0', 'id': '0', 'method': 'get_block', 'params': {'hash': block_hash}}
+    r = client.post(f'{MONEROD_ADMIN_URL}/json_rpc', json=payload, timeout=10)
+    r.raise_for_status()
+    return r.json().get('result')
 
 def get_block_headers_range(client: httpx.Client, start: int, end: int) -> list[dict]:
     payload = {'jsonrpc': '2.0', 'id': '0', 'method': 'get_block_headers_range', 'params': {'start_height': start, 'end_height': end}}
@@ -898,6 +919,36 @@ def wait_for_db(timeout: float = 300) -> None:
             delay = min(delay * 2, 30)
 
 
+# Seuils fixes : par defaut Postgres attend 20 % de la table, soit 770 000
+# nouveaux blocs, et un redemarrage brutal remet son compteur a zero. Les pages
+# n'etaient donc jamais marquees visibles et chaque index relisait la table.
+AUTOVACUUM = {
+    'blocks': 'autovacuum_vacuum_scale_factor=0, autovacuum_vacuum_threshold=2000, '
+              'autovacuum_vacuum_insert_scale_factor=0, autovacuum_vacuum_insert_threshold=2000, '
+              'autovacuum_analyze_scale_factor=0, autovacuum_analyze_threshold=5000',
+    'mempool_snapshots': 'autovacuum_vacuum_insert_scale_factor=0, autovacuum_vacuum_insert_threshold=10000, '
+                         'autovacuum_analyze_scale_factor=0, autovacuum_analyze_threshold=10000',
+}
+
+
+def ensure_autovacuum(conn: psycopg.Connection) -> None:
+    for table, options in AUTOVACUUM.items():
+        try:
+            with conn.cursor() as cur:
+                # Le verrou est bref, mais une longue lecture en cours le ferait
+                # attendre et bloquerait tout derriere lui.
+                cur.execute("SET LOCAL lock_timeout = '5s'")
+                cur.execute('SELECT reloptions FROM pg_class WHERE oid = to_regclass(%s)', (table,))
+                row = cur.fetchone()
+                if row and sorted(row[0] or []) != sorted(options.split(', ')):
+                    cur.execute(f'ALTER TABLE {table} SET ({options})')
+                    log.info(f'autovacuum settings applied to {table}')
+            conn.commit()
+        except psycopg.Error as e:
+            conn.rollback()
+            log.warning(f'autovacuum settings for {table} skipped: {e}')
+
+
 def index_loop() -> None:
     log.info(f'Starting worker · monerod={MONEROD_URL} · poll={POLL_INTERVAL}s · batch={MAX_BLOCKS_PER_BATCH} · window={CONFIRMATION_WINDOW}')
     log.info(f'Postgres credentials source: {_source}')
@@ -907,6 +958,7 @@ def index_loop() -> None:
     with psycopg.connect(DATABASE_URL) as conn:
         attribution_audit.ensure_tables(conn)
         attribution_audit.load_guards(conn)
+        ensure_autovacuum(conn)
     with httpx.Client() as http_client:
         maybe_refresh_pool_index(http_client)
         verify_proof_keys(http_client)
