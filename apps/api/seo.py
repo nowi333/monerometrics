@@ -15,6 +15,7 @@ from fastapi.responses import HTMLResponse, Response
 
 from db import get_pool
 import cards
+from discovery import LIVE_SINCE
 from learn_content import CHROME, LANGS, LEARN, RELATED
 
 SITE = 'https://monerometrics.net'
@@ -154,10 +155,31 @@ def _breadcrumb(items: list[tuple[str, str]]) -> str:
     return f'<script type="application/ld+json">{{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{parts}]}}</script>'
 
 
-@router.get('/block/{height}')
-async def block_page(height: int):
-    if height < 0:
+def not_found_page() -> Response:
+    """Page introuvable, pour un lecteur : la reponse JSON de l'API n'a de sens
+    que pour un programme, et citait un chemin interne."""
+    body = ('<h1>Page not found</h1><p class="lead">This address does not match any page. A block page needs a height the chain '
+            'has already reached, a pool page the name of a pool that mined in the last 90 days, and a monthly report a month '
+            'that is over.</p><p>Try the <a href="/pools">mining pools</a>, the <a href="/reorgs">reorganizations</a>, the '
+            '<a href="/reports">monthly reports</a> or the <a href="/learn">articles</a>, or search a block or a transaction in '
+            'the <a href="/">live dashboard</a>.</p>')
+    page = _layout('Page not found | monerometrics', 'This address does not match any page.', '/', body,
+                   robots='noindex', note=False)
+    return Response(page, status_code=404, media_type='text/html; charset=utf-8', headers={'Cache-Control': 'no-store'})
+
+
+def _height(text: str | int) -> int:
+    """Hauteur lue dans l'adresse. Bornee : un nombre de vingt chiffres depasse
+    ce que la base accepte et finissait en erreur 500."""
+    text = str(text)
+    if not re.fullmatch(r'[0-9]{1,10}', text):
         raise HTTPException(404)
+    return int(text)
+
+
+@router.get('/block/{height}')
+async def block_page(height: str):
+    height = _height(height)
     key = f'block:{height}'
     hit = _cached(key, 120)
     if hit:
@@ -360,14 +382,14 @@ async def reorgs_page():
     async with get_pool().acquire() as conn:
         rows = await conn.fetch('''SELECT detected_at, fork_point_height, depth, affected_tx_count
                                    FROM reorgs_detected ORDER BY detected_at DESC''')
-        since = await conn.fetchval('SELECT MIN(detected_at) FROM reorgs_detected')
+    since = LIVE_SINCE
     deepest = max((r['depth'] for r in rows), default=0)
     trs = ''.join(
         f'<tr><td class="n">{r["detected_at"]:%Y-%m-%d %H:%M}</td><td class="n"><a href="/block/{r["fork_point_height"]}">'
         f'{r["fork_point_height"]:,}</a></td><td class="n">{r["depth"]}</td><td class="n">{r["affected_tx_count"] or 0}</td></tr>'
         for r in rows)
-    desc = (f'Every Monero chain reorganization detected by our node since {since:%Y-%m-%d}: {len(rows)} reorgs, '
-            f'deepest {deepest} blocks. Fork point, depth and affected transactions.') if since else 'Monero chain reorganizations.'
+    desc = (f'Every Monero chain reorganization detected by our node since {since:%Y-%m-%d}: {len(rows)} reorg{"s" if len(rows) != 1 else ""}, '
+            f'deepest {deepest} block{"s" if deepest != 1 else ""}. Fork point, depth and affected transactions.')
     body = (f'<h1>Monero chain reorganizations</h1><p class="lead">{e(desc)}</p>'
             f'<div class="card"><table><thead><tr><th class="n">Detected (UTC)</th><th class="n">Fork point</th>'
             f'<th class="n">Depth</th><th class="n">Affected tx</th></tr></thead><tbody>{trs}</tbody></table></div>'
@@ -380,7 +402,7 @@ async def reorgs_page():
     page = _layout('Monero reorg history: every chain reorganization detected | monerometrics', desc, '/reorgs', body,
                    _breadcrumb([('monerometrics', '/'), ('Reorgs', '/reorgs')]),
                    cards.register('reorgs', 'Monero chain reorganizations', [
-                       ('Reorgs detected', str(len(rows))), ('Deepest', f'{deepest} blocks'),
+                       ('Reorgs detected', str(len(rows))), ('Deepest', f'{deepest} block{"s" if deepest != 1 else ""}'),
                        ('Latest', f'{rows[0]["detected_at"]:%Y-%m-%d}' if rows else '-')]))
     return _page(_store('reorgs', page), 300)
 
@@ -408,12 +430,19 @@ async def orphans_page():
             f'<th>Winning pool</th><th class="n">Tx</th></tr></thead><tbody>{trs}</tbody></table></div>'
             f'<h2>What is an orphan block?</h2><p>A valid block that was mined but did not end up in the canonical chain, '
             f'because a competing block at the same height won. Orphans are normal at a low rate; a rising rate or a pool '
-            f'that keeps orphaning others can signal selfish mining.</p>')
+            f'that keeps orphaning others can signal selfish mining.</p>'
+            f'<h2>What this list covers</h2><p>Orphans our own node saw since 19 July 2026. Most of them are settled within seconds, '
+            f'and those are only caught since 23 September 2026, when we started reading the node\'s alternative chains: before that '
+            f'date roughly one in four was recorded, so the months before October cannot be compared with the next ones.</p>')
     page = _layout('Monero orphan blocks: latest orphaned blocks by pool | monerometrics', desc, '/orphans', body,
                    _breadcrumb([('monerometrics', '/'), ('Orphan blocks', '/orphans')]),
                    cards.register('orphans', 'Monero orphan blocks', [
                        ('Orphans, 30 d', str(month)), ('Latest height', f'{rows[0]["height"]:,}' if rows else '-')]))
     return _page(_store('orphans', page), 300)
+
+
+def _ordinal(n: int) -> str:
+    return f'{n}' + ('th' if n % 100 in (11, 12, 13) else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th'))
 
 
 def _hs(h: float) -> str:
@@ -468,7 +497,7 @@ async def hashrate_page():
     now = info.network_hashrate_h_s or 0
     st = month.stats
     change = f'{st.change_pct:+.1f}%' if st and st.change_pct is not None else '-'
-    pct = f'{st.percentile}th' if st and st.percentile is not None else '-'
+    pct = _ordinal(st.percentile) if st and st.percentile is not None else '-'
     desc = (f'Monero network hashrate now: {_hs(now)}, {change} over 30 days, difficulty {int(info.difficulty):,}. '
             f'Average block time over 24 hours: {bt.avg_delta:.0f} s (target 120 s). Computed from our own node.')
     sample = year.points[::-1][::max(1, len(year.points) // 24)][:24]
@@ -507,18 +536,22 @@ async def fees_page():
     def usd(t):
         return f'${t.typical_usd:.4f}' if t and t.typical_usd is not None else '-'
     trs = ''.join(f'<tr><td>{e(t.tier)}</td><td class="n">{t.typical_xmr:.6f}</td><td class="n">{usd(t)}</td>'
-                  f'<td class="n">{t.per_byte_pico:,}</td><td class="n">~{t.blocks_target}</td></tr>' for t in now.tiers)
+                  f'<td class="n">{t.per_byte_pico:,}</td></tr>' for t in now.tiers)
     nx = f'{normal.typical_xmr:.6f} XMR' if normal else '-'
-    desc = (f'Current Monero transaction fee: {nx} ({usd(normal)}) at normal priority for a typical '
-            f'{now.reference_bytes:,}-byte transaction. All priority tiers, live from our own node, with 90-day history.')
+    desc = (f'Current Monero transaction fee: {nx} ({usd(normal)}) at normal priority for a '
+            f'{now.reference_bytes:,}-byte transaction (one input, two outputs). All priority tiers, live from our own node, with 90-day history.')
     body = (f'<h1>Monero transaction fees</h1><p class="lead">{e(desc)}</p>'
             f'<div class="card"><table><thead><tr><th>Priority</th><th class="n">XMR</th><th class="n">USD</th>'
-            f'<th class="n">piconero / byte</th><th class="n">Blocks to confirm</th></tr></thead><tbody>{trs}</tbody></table></div>'
+            f'<th class="n">piconero / byte</th></tr></thead><tbody>{trs}</tbody></table></div>'
             f'<h2>Normal fee, last 90 days</h2>{_spark([p.normal_xmr for p in hist.points], "Monero normal fee, 90 days")}'
             f'<h2>Why Monero fees are low and stable</h2><p>Monero has no fixed block size limit: the limit grows with demand, '
             f'and a miner who exceeds the recent median block size loses part of the block reward. Fees therefore stay '
-            f'predictable instead of spiking in an auction. A typical two-output transaction is about '
-            f'{now.reference_bytes:,} bytes; the wallet picks the per-byte rate for the priority you choose.</p>'
+            f'predictable instead of spiking in an auction. A transaction with one input and two outputs is about '
+            f'{now.reference_bytes:,} bytes, and each extra input adds about 700; the wallet picks the per-byte rate for the '
+            f'priority you choose.</p>'
+            f'<h2>Which priority to pick</h2><p>Priority only matters when a block fills up. As long as there is room, the next block '
+            f'takes every tier, the slowest included. When there is not, miners take the highest rates first and the lower tiers '
+            f'wait. See how full things are on the <a href="/#network">live mempool</a>.</p>'
             f'<p class="cta">Raw data: <code class="mono">GET https://api.monerometrics.net/network/fees</code></p>')
     page = _layout('Monero transaction fees today (XMR & USD) | monerometrics', desc, '/fees', body,
                    _breadcrumb([('monerometrics', '/'), ('Fees', '/fees')]),
@@ -549,8 +582,10 @@ async def haveno_page():
     body = (f'<h1>Haveno premium by payment method</h1><p class="lead">{e(desc)}</p>'
             f'<div class="card"><table><thead><tr><th>Payment method</th><th class="n">Trades</th>'
             f'<th class="n">Median premium</th><th>Reversible</th></tr></thead><tbody>{trs}</tbody></table></div>'
-            f'<h2>What the premium measures</h2><p>Each executed Haveno trade is priced against the centralized spot price at '
-            f'the time of the trade. The premium is what a buyer paid above spot to get XMR without KYC. It follows how '
+            f'<h2>What the premium measures</h2><p>Each executed Haveno trade is compared with the daily close of the centralized '
+            f'market (Kraken). Haveno blurs what it publishes to protect traders, the price by up to 1% and the date by up to 48 hours, '
+            f'so one trade is approximate and only a median over many is meaningful. The premium is what a buyer paid above spot to get '
+            f'XMR without KYC. It follows how '
             f'reversible the payment is, more than how private it is: methods a buyer can claw back after the trade carry '
             f'more risk for the seller, who prices it in. Methods with fewer than five trades are left out.</p>'
             f'<p>One number for the whole market: the <b>monerometrics Haveno Premium Index</b>, the volume-weighted median premium '
@@ -648,7 +683,7 @@ async def render_for_card(name: str):
         if name in static:
             await static[name]()
         elif name.startswith('block-') and name[6:].isdigit():
-            await block_page(int(name[6:]))
+            await block_page(name[6:])
         elif name.startswith('pool-'):
             await pool_page(name[5:])
         elif name.startswith('learn-'):

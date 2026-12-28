@@ -1,4 +1,5 @@
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import APIRouter
@@ -14,22 +15,46 @@ ANONPAY = (
     '&name=monerometrics&description=Support%20monerometrics&buttonbgcolor=ff6600'
     f'&address={XMR_DONATION}'
 )
-API_VERSION = '0.37.0'
-MCP_VERSION = '0.5.3'
+API_VERSION = '0.38.0'
+MCP_VERSION = '0.6.0'
 RATE_LIMIT = int(os.getenv('RATE_LIMIT_PER_MIN', '120'))
 CONTACT_EMAIL = 'contact@monerometrics.net'
 SUMMARY = 'Reorg-aware Monero (XMR) network observatory: chain reorganizations, orphan blocks, mining-pool centralization with cryptographically verified attribution.'
 
+# Debut du releve en direct. Les reorganisations, les orphelins et la mempool ne
+# se retrouvent pas apres coup : rien de tout cela n'existe avant ce bloc.
+LIVE_HEIGHT = 3721140
+LIVE_SINCE = datetime(2026, 7, 19, 6, 18, 58, tzinfo=timezone.utc)
+COVERAGE = (
+    f'Live recording started at height {LIVE_HEIGHT}, on 19 July 2026: reorganizations, orphans and mempool '
+    'history do not exist before that. Orphans settled within seconds are only caught since 23 September 2026; '
+    'before that date roughly one in four was seen. Pool attribution was re-verified block by block from height '
+    '3300000; below it, only the canonical chain is known and pool attribution is mostly absent.'
+)
+
 router = APIRouter(include_in_schema=False)
 
+# Les outils reels du serveur MCP (apps/mcp/server.py) : un test compare les deux.
 SKILLS = [
-    ('network_info', 'Network info', 'Current chain tip, difficulty, hashrate estimate and sync status.'),
+    ('network_info', 'Network state', 'Current height, difficulty, estimated hashrate, mempool size and sync status.'),
+    ('network_hashrate', 'Hashrate history', 'Network hashrate over a window from one hour to five years.'),
+    ('network_blocktime', 'Block time history', 'Time between blocks, with the mean, median and extremes of the window.'),
+    ('network_mempool', 'Mempool history', 'Transactions waiting to be mined, recorded since July 2026.'),
+    ('network_emission', 'Block reward history', 'Average block reward, tail emission plus fees.'),
+    ('price', 'XMR price', 'Centralized spot price alongside the Haveno peer-to-peer market.'),
+    ('haveno_book', 'Haveno order book', 'Live XMR/USD offers, both sides, priced against spot.'),
+    ('haveno_premium', 'Haveno premium history', 'Premium of the best and average offers over spot, over time.'),
+    ('haveno_payment_methods', 'Haveno premium by payment method', 'Executed trades grouped by payment method.'),
     ('reorgs', 'Chain reorganizations', 'Detected reorganizations with depth, fork point and displaced transactions.'),
-    ('orphan_blocks', 'Orphan blocks', 'Recent orphaned blocks with their canonical replacements.'),
-    ('pool_distribution', 'Mining pool centralization', 'Pool share of recent blocks and the Nakamoto coefficient.'),
-    ('pool_attribution', 'Block attribution provenance', 'How each block was attributed to a pool: view-key proof, pool API claim, coinbase heuristic or unattributed.'),
-    ('block_lookup', 'Block lookup', 'Look up any block by height or hash, down to the genesis block.'),
-    ('price', 'XMR price', 'Centralized exchange price alongside the Haveno street price.'),
+    ('reorg_stats', 'Reorganization statistics', 'Count and depth of reorganizations per period.'),
+    ('recent_orphans', 'Orphan blocks', 'Blocks that lost a fork race, with the block that won the same height.'),
+    ('pool_distribution', 'Mining pool centralization', 'Share of blocks per pool, largest share and Nakamoto coefficient.'),
+    ('pool_sources', 'Pool sources', 'Reachability of the pool APIs the attribution relies on.'),
+    ('chain_provenance', 'Attribution provenance', 'How blocks were attributed: proven, listed by the pool, inferred or unattributed.'),
+    ('get_block', 'Block by hash', 'Full detail of one block, with the inputs to redo its attribution proof.'),
+    ('search_block', 'Block by height or hash', 'Any block down to the genesis block, with the orphans at its height.'),
+    ('lookup_transaction', 'Transaction lookup', 'Confirmations of a transaction and whether its height was ever contested.'),
+    ('chain_fork_window', 'Range of blocks', 'Consecutive heights with every orphan and fork point.'),
 ]
 
 def _agents_json() -> dict:
@@ -265,7 +290,7 @@ async def llms():
         '',
         '## Notes for agents',
         '- Attribution of a block to a mining pool is labelled by evidence: viewkey_proof or sidechain_proof (cryptographic, verified against the block itself), pool_api (listed by the pool), pool_api_unproven, coinbase_heuristic or none. Do not present a claimed attribution as proven.',
-        '- Full indexing coverage (orphans, mempool) starts at height 3490000. Pool attribution was re-verified block by block from height 3300000; below it, only the canonical chain is known and pool attribution is mostly absent.',
+        f'- {COVERAGE}',
         '- Reorg and orphan data only covers what this node observed live.',
         '',
         f'Source code: {REPO}',

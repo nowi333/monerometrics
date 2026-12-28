@@ -81,7 +81,7 @@ LEARN = {
             'confirmations or more. That is safe against accidental forks, not against a miner who controls a large share of the '
             'hashrate. The more concentrated mining is, the more confirmations a large payment deserves. Our '
             '<a href="/confirmations">confirmations page</a> turns the current pool concentration into a recommendation.</p>'
-            '<h2>How we detect them</h2><p>Our own node is re-checked every few seconds against a rolling window of recent blocks. '
+            '<h2>How we detect them</h2><p>Our own node is re-checked every 30 seconds against a rolling window of recent blocks. '
             'When a block we had recorded is no longer in the canonical chain, we store the fork point, the depth, the blocks '
             'on each side and the transactions that were displaced. Nothing is inferred from third-party explorers.</p>'
             '<h2>Watch it live</h2><p>Every reorg we have seen, with its fork point and depth: '
@@ -107,7 +107,7 @@ LEARN = {
             'plateformes attendent dix confirmations ou plus. C\'est sûr face aux forks accidentels, pas face à un mineur qui '
             'contrôle une grosse part du hashrate. Plus le minage est concentré, plus un gros paiement mérite de confirmations. '
             'Notre <a href="/confirmations">page des confirmations</a> traduit la concentration actuelle des pools en recommandation.</p>'
-            '<h2>Comment nous les détectons</h2><p>Notre propre nœud est revérifié toutes les quelques secondes sur une fenêtre '
+            '<h2>Comment nous les détectons</h2><p>Notre propre nœud est revérifié toutes les 30 secondes sur une fenêtre '
             'glissante de blocs récents. Quand un bloc enregistré ne fait plus partie de la chaîne canonique, nous gardons le point '
             'de fork, la profondeur, les blocs de chaque côté et les transactions déplacées. Rien n\'est déduit d\'explorateurs tiers.</p>'
             '<h2>Suivre en direct</h2><p>Toutes les reorgs que nous avons vues, avec leur point de fork et leur profondeur : '
@@ -133,7 +133,7 @@ LEARN = {
             'exchanges espera diez confirmaciones o más. Es seguro frente a bifurcaciones accidentales, no frente a un minero que '
             'controla una gran parte del hashrate. Cuanto más concentrada está la minería, más confirmaciones merece un pago '
             'grande. Nuestra <a href="/confirmations">página de confirmaciones</a> convierte la concentración actual en una recomendación.</p>'
-            '<h2>Cómo las detectamos</h2><p>Nuestro propio nodo se revisa cada pocos segundos sobre una ventana móvil de bloques '
+            '<h2>Cómo las detectamos</h2><p>Nuestro propio nodo se revisa cada 30 segundos sobre una ventana móvil de bloques '
             'recientes. Cuando un bloque registrado deja de estar en la cadena canónica, guardamos el punto de bifurcación, la '
             'profundidad, los bloques de cada lado y las transacciones desplazadas. Nada se deduce de exploradores de terceros.</p>'
             '<h2>Seguirlo en vivo</h2><p>Todas las reorgs que hemos visto, con su punto de bifurcación y profundidad: '
@@ -276,8 +276,8 @@ LEARN = {
             'recent blocks.</p>'
             '<h2>How we compute it</h2><p>We sort the pools by the number of blocks they found over a window (24 hours, 7 days '
             'or 30 days), then add their shares from the largest down until the total passes 50%. The number of pools needed is '
-            'the coefficient. Unattributed blocks stay in the total but never count as a single entity, so they can only make '
-            'the coefficient look worse, never better.</p>'
+            'the coefficient. Unattributed blocks stay in the total but are credited to no pool, which makes the figure a '
+            'ceiling: if some of them belong to a pool already counted, the true coefficient is lower, never higher.</p>'
             '<h2>Why 50% matters</h2><p>An entity with a majority of the hashrate can build a private chain faster than everyone '
             'else and replace recent blocks at will: reverse payments, censor transactions, orphan competitors. A coefficient of '
             '1 means one pool could do it alone; 2 or 3 means a handful of operators would only need to agree. Well before 50%, '
@@ -288,7 +288,7 @@ LEARN = {
             'blocks, so its share counts towards decentralization.</p>'
             '<h2>Read it live</h2><p>The current value, and how it moved over time, is on the <a href="/pools">pool distribution</a> '
             'page and in the mining section of the <a href="/#mining">dashboard</a>. Free <a href="/alerts">alerts</a> fire when '
-            'it drops to 2 or 1, or when one pool passes 40% of the blocks.</p>'),
+            'it drops to 2 or 1 and stays there, or when one pool holds more than 40% of the blocks.</p>'),
         'fr': (
             'Le coefficient de Nakamoto de Monero',
             'Ce que mesure le coefficient de Nakamoto, comment il se calcule pour les pools de minage Monero, et pourquoi une '
@@ -298,8 +298,9 @@ LEARN = {
             '50 % des blocs récents.</p>'
             '<h2>Comment nous le calculons</h2><p>Nous classons les pools selon le nombre de blocs trouvés sur une période '
             '(24 heures, 7 jours ou 30 jours), puis nous additionnons leurs parts du plus gros au plus petit jusqu\'à dépasser '
-            '50 %. Le nombre de pools nécessaires est le coefficient. Les blocs non attribués restent dans le total mais ne '
-            'comptent jamais comme une entité : ils ne peuvent que rendre le coefficient plus prudent, jamais plus flatteur.</p>'
+            '50 %. Le nombre de pools nécessaires est le coefficient. Les blocs non attribués restent dans le total mais ne sont '
+            'crédités à aucun pool, ce qui fait de ce chiffre un plafond : si une partie appartient à un pool déjà compté, le vrai '
+            'coefficient est plus bas, jamais plus haut.</p>'
             '<h2>Pourquoi 50 %</h2><p>Une entité qui détient la majorité du hashrate peut construire une chaîne privée plus vite '
             'que tous les autres et remplacer les blocs récents à volonté : annuler des paiements, censurer des transactions, '
             'rendre orphelins ses concurrents. Un coefficient de 1 signifie qu\'un pool pourrait le faire seul ; 2 ou 3, qu\'il '
@@ -311,7 +312,7 @@ LEARN = {
             'mineur construit ses propres blocs, sa part compte donc pour la décentralisation.</p>'
             '<h2>À suivre en direct</h2><p>La valeur actuelle et son évolution sont sur la page de <a href="/pools">répartition des '
             'pools</a> et dans la section minage du <a href="/fr/#mining">tableau de bord</a>. Des <a href="/alerts">alertes</a> '
-            'gratuites se déclenchent quand il tombe à 2 ou 1, ou quand un pool dépasse 40 % des blocs.</p>'),
+            'gratuites se déclenchent quand il tombe à 2 ou 1 et y reste, ou quand un pool garde plus de 40 % des blocs.</p>'),
         'es': (
             'El coeficiente de Nakamoto de Monero',
             'Qué mide el coeficiente de Nakamoto, cómo se calcula para los pools de minería de Monero y por qué un valor bajo '
@@ -321,8 +322,8 @@ LEARN = {
             'bloques recientes.</p>'
             '<h2>Cómo lo calculamos</h2><p>Ordenamos los pools por el número de bloques encontrados en un periodo (24 horas, '
             '7 días o 30 días) y sumamos sus cuotas de mayor a menor hasta superar el 50 %. El número de pools necesarios es el '
-            'coeficiente. Los bloques no atribuidos siguen en el total pero nunca cuentan como una entidad: solo pueden hacer '
-            'el coeficiente más prudente, nunca más favorable.</p>'
+            'coeficiente. Los bloques no atribuidos siguen en el total pero no se asignan a ningún pool, así que la cifra es '
+            'un techo: si algunos pertenecen a un pool ya contado, el coeficiente real es más bajo, nunca más alto.</p>'
             '<h2>Por qué el 50 %</h2><p>Una entidad con la mayoría del hashrate puede construir una cadena privada más rápido que '
             'todos los demás y reemplazar bloques recientes a voluntad: revertir pagos, censurar transacciones, dejar huérfanos '
             'a sus competidores. Un coeficiente de 1 significa que un pool podría hacerlo solo; 2 o 3, que bastaría con que un '
@@ -334,7 +335,7 @@ LEARN = {
             'propios bloques, así que su cuota cuenta a favor de la descentralización.</p>'
             '<h2>Síguelo en vivo</h2><p>El valor actual y su evolución están en la página de <a href="/pools">distribución de '
             'pools</a> y en la sección de minería del <a href="/es/#mining">panel</a>. Las <a href="/alerts">alertas</a> '
-            'gratuitas se activan cuando baja a 2 o 1, o cuando un pool supera el 40 % de los bloques.</p>'),
+            'gratuitas se activan cuando baja a 2 o 1 y se mantiene, o cuando un pool conserva más del 40 % de los bloques.</p>'),
     },
     'fcmp-plus-plus': {
         'en': (
@@ -437,7 +438,7 @@ LEARN = {
             'lattice-based schemes such as Raccoon for spend authorization, post-quantum key exchange for addresses, and larger '
             'elliptic curves as an interim margin. None of these is scheduled yet: post-quantum schemes are much larger than '
             'today\'s, and fitting them into a private, compact chain is an open problem.</p>'
-            '<h2>How we follow it</h2><p>Our research watch reads new papers and Monero Research Lab issues every day and rates '
+            '<h2>How we follow it</h2><p>Our research watch looks for new papers and Monero Research Lab issues every ten minutes and rates '
             'how much each one threatens Monero\'s cryptography. It is in the cryptography section of the '
             '<a href="/#crypto">dashboard</a>, and free <a href="/alerts">alerts</a> can notify you when a paper is rated moderate '
             'or higher.</p>'),
@@ -466,7 +467,7 @@ LEARN = {
             'de clés post-quantique pour les adresses, et des courbes elliptiques plus grandes comme marge provisoire. Rien n\'est '
             'encore planifié : les schémas post-quantiques sont bien plus volumineux que ceux d\'aujourd\'hui, et les faire tenir '
             'dans une chaîne privée et compacte reste un problème ouvert.</p>'
-            '<h2>Comment nous le suivons</h2><p>Notre veille lit chaque jour les nouveaux articles et les issues du Monero '
+            '<h2>Comment nous le suivons</h2><p>Notre veille cherche toutes les dix minutes les nouveaux articles et les issues du Monero '
             'Research Lab, et note à quel point chacun menace la cryptographie de Monero. Elle se trouve dans la section '
             'cryptographie du <a href="/fr/#crypto">tableau de bord</a>, et des <a href="/alerts">alertes</a> gratuites peuvent '
             'vous prévenir quand un article est jugé modéré ou plus.</p>'),
@@ -493,7 +494,7 @@ LEARN = {
             'esquemas basados en retículos como Raccoon para la autorización de gasto, intercambio de claves poscuántico para las '
             'direcciones y curvas elípticas más grandes como margen provisional. Nada está planificado todavía: los esquemas '
             'poscuánticos son mucho más grandes que los actuales, y encajarlos en una cadena privada y compacta es un problema abierto.</p>'
-            '<h2>Cómo lo seguimos</h2><p>Nuestro seguimiento lee cada día los nuevos artículos y los issues del Monero Research '
+            '<h2>Cómo lo seguimos</h2><p>Nuestro seguimiento busca cada diez minutos los nuevos artículos y los issues del Monero Research '
             'Lab, y valora cuánto amenaza cada uno la criptografía de Monero. Está en la sección de criptografía del '
             '<a href="/es/#crypto">panel</a>, y las <a href="/alerts">alertas</a> gratuitas pueden avisarte cuando un artículo se '
             'valora como moderado o más.</p>'),

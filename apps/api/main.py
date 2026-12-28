@@ -5,7 +5,6 @@ import math
 import sys
 from contextlib import asynccontextmanager
 import time
-import statistics
 from xml.etree import ElementTree
 from collections import defaultdict, deque
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -23,13 +22,14 @@ import insights
 import txinfo
 import newsfeed
 import httpcache
+from series import decimate, histogram_median, series_stats, top_share_history
 import asyncpg
 import httpx
 import json
 import os
 import re
 from pricing import round_trip_cost
-from models import HealthResponse, InfoResponse, Block, ChainWindowResponse, Reorg, ReorgsResponse, ReorgStatsWindow, ReorgStatsResponse, PoolShare, PoolDistributionResponse, PoolSource, PoolSourcesResponse, OrphanBlock, OrphansResponse, NetworkInfoResponse, HashratePoint, HashrateResponse, BlocktimePoint, BlocktimeResponse, ForkBlock, ForkWindowResponse, MempoolPoint, MempoolResponse, EmissionPoint, EmissionResponse, MergeMinedChain, BlockDetailResponse, ProvenanceBucket, ProvenanceResponse, PriceResponse, SpreadPoint, SpreadResponse, HavenoMethod, HavenoMethodsResponse, HavenoLiquidityPoint, HavenoLiquidityResponse, HavenoTrade, HavenoTradesResponse, FeeTier, FeeEstimateResponse, FeePoint, FeeHistoryResponse, ExternalUsageResponse, BookLevel, OrderBookResponse, SeriesStats, StatusSignal, StatusResponse, NewsItem, NewsResponse, PoolLatency, PoolLatencyResponse, TxReorgExposure, TxDetailResponse, SearchRequest, SearchResponse
+from models import HealthResponse, InfoResponse, Block, ChainWindowResponse, Reorg, ReorgsResponse, ReorgStatsWindow, ReorgStatsResponse, PoolShare, PoolDistributionResponse, PoolSource, PoolSourcesResponse, OrphanBlock, OrphansResponse, NetworkInfoResponse, HashratePoint, HashrateResponse, BlocktimePoint, BlocktimeResponse, ForkBlock, ForkWindowResponse, MempoolPoint, MempoolResponse, EmissionPoint, EmissionResponse, MergeMinedChain, BlockDetailResponse, ProvenanceBucket, ProvenanceResponse, PriceResponse, SpreadPoint, SpreadResponse, HavenoMethod, HavenoMethodsResponse, HavenoLiquidityPoint, HavenoLiquidityResponse, HavenoTrade, HavenoTradesResponse, FeeTier, FeeEstimateResponse, FeePoint, FeeHistoryResponse, ExternalUsageResponse, BookLevel, OrderBookResponse, StatusSignal, StatusResponse, NewsItem, NewsResponse, PoolLatency, PoolLatencyResponse, TxReorgExposure, TxDetailResponse, SearchRequest, SearchResponse
 logging.basicConfig(level=logging.INFO, format='%(asctime)s [%(levelname)s] %(message)s', stream=sys.stdout)
 log = logging.getLogger('monerometrics-api')
 
@@ -76,6 +76,80 @@ def _agg_cache_set(key: str, value) -> None:
     import time
     _agg_cache[key] = (value, time.time())
 
+def _in_background(coro) -> None:
+    task = asyncio.create_task(coro)
+    _background.add(task)
+    task.add_done_callback(_background.discard)
+
+
+# Delai SQL des calculs longs : ils tournent en arriere-plan, personne n'attend
+# derriere, et les dix secondes du reste de l'API les coupaient a froid.
+LONG_QUERY = 60
+
+
+async def _fresh(key: str, ttl: int, compute):
+    """La valeur en cache si elle est encore valable, sinon recalculee."""
+    async with _compute_lock(key):
+        hit = _agg_cache_get(key, ttl)
+        if hit is None:
+            hit = await compute()
+            _agg_cache_set(key, hit)
+        return hit
+
+
+async def _serve(key: str, ttl: int, compute):
+    """Rend la valeur en cache, meme un peu perimee, et la recalcule derriere.
+
+    Les fenetres longues demandent plusieurs secondes de calcul : sans cela, le
+    premier visiteur apres l'expiration du cache attendait, ou recevait une
+    erreur. Un calcul qui echoue laisse la valeur precedente en place.
+    """
+    hit = _agg_cache_get(key, ttl)
+    if hit is not None:
+        return hit
+    # Un an de donnees peut dater d'un jour, l'heure ecoulee non.
+    stale = _agg_cache_get(key, 86400 if ttl >= 1200 else ttl * 5)
+    if stale is None:
+        return await _fresh(key, ttl, compute)
+
+    async def quietly():
+        try:
+            await _fresh(key, ttl, compute)
+        except Exception as e:
+            log.warning(f'background refresh of {key} failed: {e}')
+
+    if not _compute_lock(key).locked():
+        _in_background(quietly())
+    return stale
+
+
+# Fenetres trop longues a calculer pour faire attendre un visiteur : gardees
+# pretes, une par une pour menager la base.
+WARM_WINDOWS = ('90d', '1y', '5y')
+WARM_EVERY = 300
+
+
+async def _keep_warm():
+    while True:
+        jobs = [(f'{name}:{window}', _series_ttl(window), functools.partial(compute, window))
+                for name, compute in (('hashrate', _hashrate), ('blocktime', _blocktime),
+                                      ('emission', _emission), ('mempool', _mempool))
+                for window in WARM_WINDOWS]
+        jobs.append(('pools:daily', 3600, _pools_daily))
+        for key, ttl, compute in jobs:
+            if _agg_cache_get(key, ttl) is None:
+                try:
+                    await _fresh(key, ttl, compute)
+                except Exception as e:
+                    log.warning(f'warming {key} failed: {e}')
+                await asyncio.sleep(1)
+        try:
+            await insights.warm_reports()
+        except Exception as e:
+            log.warning(f'warming reports failed: {e}')
+        await asyncio.sleep(WARM_EVERY)
+
+
 # Une seule table pour le cache serveur et l'en-tete HTTP : deux copies
 # finissent toujours par diverger.
 _SERIES_TTL = httpcache.SERIES_TTL
@@ -100,8 +174,10 @@ async def lifespan(app: FastAPI):
         log.info(f'External usage counter loaded: {_external_total}')
     except Exception as e:
         log.warning(f'External usage counter init failed: {e}')
+    warm = asyncio.create_task(_keep_warm())
     yield
     log.info('Shutting down...')
+    warm.cancel()
     await _flush_external()
     await close_pool()
 RATE_LIMIT_PER_MIN = int(os.getenv('RATE_LIMIT_PER_MIN', '120'))
@@ -287,6 +363,8 @@ async def not_found(request: Request, exc):
     answering it with "no such endpoint" would tell the client the API is
     wrong when it is the hash that was not found.
     """
+    if request.url.path.startswith('/seo/'):
+        return seo.not_found_page()
     detail = getattr(exc, 'detail', None)
     if detail and detail != 'Not Found':
         return JSONResponse(status_code=404, content={'detail': detail})
@@ -365,13 +443,12 @@ async def reorgs_stats():
     # `all` ne filtre pas : une reorganisation ne se retrouve pas apres coup, la
     # serie commence donc le jour ou l'indexeur a commence a surveiller, et
     # cette plage montre tout ce qu'on a vu.
-    # Pas de fenetre d'un an : la surveillance date du 1er aout 2026, elle
+    # Pas de fenetre d'un an : la surveillance date du 19 juillet 2026, elle
     # rendrait exactement le meme chiffre que `all` pendant encore des mois.
     windows_config = [('24h', '24 hours'), ('7d', '7 days'), ('30d', '30 days'),
                       ('90d', '90 days'), ('all', None)]
     windows = []
     async with pool.acquire() as conn:
-        since = await conn.fetchval('SELECT MIN(detected_at) FROM reorgs_detected')
         for label, interval in windows_config:
             where = f"WHERE detected_at >= NOW() - INTERVAL '{interval}'" if interval else ''
             row = await conn.fetchrow(f"""
@@ -383,7 +460,21 @@ async def reorgs_stats():
                 {where}
                 """)
             windows.append(ReorgStatsWindow(window=label, count=row['count'] or 0, avg_depth=row['avg_depth'], max_depth=row['max_depth'], total_affected_tx=row['total_affected_tx'] or 0))
-    return ReorgStatsResponse(windows=windows, since=since)
+    return ReorgStatsResponse(windows=windows, since=discovery.LIVE_SINCE)
+
+async def _pools_daily() -> list[tuple[int, str, int]]:
+    """Blocs par jour et par pool sur un an, jours complets seulement."""
+    async with get_pool().acquire() as conn:
+        rows = await conn.fetch("""
+            SELECT extract(epoch FROM date_trunc('day', timestamp_human))::bigint AS day,
+                   COALESCE(miner_pool, 'unknown') AS pool, COUNT(*) AS n
+            FROM blocks
+            WHERE is_canonical = true
+              AND timestamp_human >= date_trunc('day', NOW()) - INTERVAL '372 days'
+              AND timestamp_human < date_trunc('day', NOW())
+            GROUP BY 1, 2""", timeout=LONG_QUERY)
+    return [(r['day'], r['pool'], r['n']) for r in rows]
+
 
 @app.get('/pools/distribution', response_model=PoolDistributionResponse)
 @_single_flight('pools')
@@ -409,45 +500,22 @@ async def pools_distribution(window: str=Query('24h', pattern='^(1h|6h|24h|48h|7
             nakamoto += 1
             if cumulative * 100.0 / total > 50:
                 break
-    # Le percentile a besoin d'une serie, pas d'un instantane : on recalcule la
-    # part du plus gros pool jour par jour sur un an. Le denominateur inclut les
-    # blocs non attribues, exactement comme la valeur courante, sinon les deux
-    # chiffres ne seraient pas comparables.
-    daily = []
-    try:
-        async with pool_obj.acquire() as conn:
-            drows = await conn.fetch('''
-                WITH per_pool AS (
-                    SELECT date_trunc('day', timestamp_human) AS day,
-                           COALESCE(miner_pool, 'unknown') AS p,
-                           COUNT(*) AS n
-                    FROM blocks
-                    WHERE is_canonical = true
-                      AND timestamp_human >= NOW() - INTERVAL '365 days'
-                    GROUP BY 1, 2
-                ),
-                totals AS (
-                    SELECT day, SUM(n) AS all_blocks
-                    FROM per_pool GROUP BY day
-                ),
-                named AS (
-                    SELECT day, MAX(n) AS top_named
-                    FROM per_pool WHERE p <> 'unknown' GROUP BY day
-                )
-                SELECT t.day, n.top_named * 100.0 / t.all_blocks AS share
-                FROM totals t JOIN named n USING (day)
-                WHERE t.all_blocks > 0
-                ORDER BY t.day
-            ''')
-        daily = [(int(r['day'].timestamp()), float(r['share'])) for r in drows]
-    except Exception as e:
-        log.warning(f'pool daily series failed: {e}')
-
+    # Le percentile a besoin d'une serie, pas d'un instantane : la part du plus
+    # gros pool est recalculee pour chaque jour de l'annee ecoulee, sur la meme
+    # duree que la fenetre demandee. Une heure ou six ne se comparent pas a des
+    # journees entieres : pas de contexte dans ce cas.
     stats = None
-    if daily:
-        vals = [v for _t, v in daily]
-        vals[-1] = top_pool_share
-        stats = _series_stats(vals, [t for t, _v in daily])
+    days = {'24h': 1, '48h': 2, '7d': 7}.get(window)
+    if days:
+        try:
+            history = top_share_history(await _serve('pools:daily', 3600, _pools_daily), days)[-365:]
+        except Exception as e:
+            log.warning(f'pool daily series failed: {e}')
+            history = []
+        if history:
+            now = int(time.time())
+            stats = series_stats([v for _t, v in history] + [top_pool_share],
+                                 [t for t, _v in history] + [now])
 
     response = PoolDistributionResponse(window=window, total_blocks=total, top_pool=top_pool, top_pool_share=top_pool_share, nakamoto_coefficient=nakamoto, distribution=distribution, stats=stats)
     _agg_cache_set(f'pools:{window}', response)
@@ -787,8 +855,14 @@ async def _fetch_official_price():
     return None, None, None
 
 
-async def _haveno_price():
-    """XMR/USD as it trades on Haveno (RetoSwap network) via haveno.markets."""
+async def _haveno_best():
+    """Best bid and ask of the Haveno XMR/USD market, when the book cannot be read.
+
+    The `last_price` of the same ticker is left out on purpose: haveno.markets
+    alternates between two halves of its trades, and Haveno itself blurs each
+    published trade (price by up to 1%, date by up to 48 hours). That figure
+    jumped by a hundred dollars from one minute to the next.
+    """
     async with httpx.AsyncClient(timeout=8) as client:
         try:
             r = await client.get('https://haveno.markets/api/v1/tickers',
@@ -800,10 +874,19 @@ async def _haveno_price():
                     return float(v)
                 except (TypeError, ValueError):
                     return None
-            return _f(usd.get('last_price')), _f(usd.get('highest_bid')), _f(usd.get('lowest_ask'))
+            return _f(usd.get('highest_bid')), _f(usd.get('lowest_ask'))
         except Exception as e:
             log.warning(f'haveno price failed: {e}')
-    return None, None, None
+    return None, None
+
+
+async def _haveno_premium():
+    """Median premium of the last seven days of Haveno trades, the index itself."""
+    try:
+        return (await insights.haveno_index(weeks=12))['current_7d']
+    except Exception as e:
+        log.warning(f'haveno premium failed: {e}')
+        return {}
 
 
 FEE_REFERENCE_BYTES = 1500
@@ -817,7 +900,11 @@ async def _spot_usd():
 
 @app.get('/network/fees', response_model=FeeEstimateResponse)
 async def network_fees():
-    """Current Monero fee tiers, priced for a reference ~1500-byte transaction."""
+    """Current Monero fee tiers, priced for a reference 1500-byte transaction (one input, two outputs).
+
+    `blocks_target` is the order of magnitude each tier is meant for. It is not
+    measured here: a free block takes every tier, a full one the dearest first.
+    """
     pool = get_pool()
     try:
         async with pool.acquire() as conn:
@@ -845,13 +932,6 @@ async def network_fees():
                                updated_unix=row['ts'], tiers=tiers)
 
 
-def _decimate(points: list, max_points: int) -> list:
-    # Echantillonnage regulier qui garde toujours le premier et le dernier point.
-    if len(points) <= max_points:
-        return points
-    step = (len(points) - 1) / (max_points - 1)
-    return [points[round(i * step)] for i in range(max_points)]
-
 @app.get('/network/fees/history', response_model=FeeHistoryResponse)
 async def network_fees_history(window: str=Query('30d', pattern='^(24h|7d|30d|90d|1y)$')):
     """Normal-tier fee for the reference transaction, in XMR, over time."""
@@ -876,50 +956,13 @@ async def network_fees_history(window: str=Query('30d', pattern='^(24h|7d|30d|90
     # le dernier point, avant d'echantillonner s'il en reste trop.
     points = [p for i, p in enumerate(points)
               if i == 0 or i == len(points) - 1 or p.normal_xmr != points[i - 1].normal_xmr]
-    points = _decimate(points, 1500)
+    points = decimate(points, 1500, lambda p: p.normal_xmr)
     response = FeeHistoryResponse(
         window=window, reference_bytes=FEE_REFERENCE_BYTES, points=points, samples=total,
-        stats=_series_stats([p.normal_xmr for p in points],
+        stats=series_stats([p.normal_xmr for p in points],
                             [p.timestamp_unix for p in points]))
     _agg_cache_set(f'fees:{window}', response)
     return response
-
-
-def _series_stats(values, timestamps=None, min_samples=24):
-    """Situate the latest value inside the series it belongs to.
-
-    Returns None below `min_samples`: a percentile over a handful of points
-    would look authoritative while meaning nothing, and a panel showing no
-    context is honest where one showing false context is not.
-    """
-    vals = [float(v) for v in values if v is not None]
-    if len(vals) < min_samples:
-        return None
-    current = vals[-1]
-    ordered = sorted(vals)
-    # Serie plate : un percentile et un ecart a la normale n'y veulent rien dire.
-    # C'est le cas du frais de base, fige depuis des annees — l'infobulle du
-    # panneau explique pourquoi, la bande de contexte n'a rien a ajouter.
-    if ordered[0] == ordered[-1]:
-        return None
-    med = statistics.median(ordered)
-    mad = statistics.median([abs(v - med) for v in vals])
-    span = None
-    if timestamps and len(timestamps) > 1:
-        span = round((timestamps[-1] - timestamps[0]) / 86400, 2)
-    first = vals[0]
-    return SeriesStats(
-        samples=len(vals),
-        span_days=span,
-        current=round(current, 4),
-        percentile=round(sum(1 for v in ordered if v < current) / len(ordered) * 100),
-        median=round(med, 4),
-        # 1.4826 met l'ecart absolu median a l'echelle d'un ecart-type gaussien
-        z_robust=round((current - med) / (1.4826 * mad), 2) if mad else None,
-        minimum=round(ordered[0], 4),
-        maximum=round(ordered[-1], 4),
-        change_pct=round((current / first - 1) * 100, 2) if first else None,
-    )
 
 
 def _book_side(rows):
@@ -969,9 +1012,20 @@ async def _haveno_depth():
     return {}
 
 
+PREMIUM_NOTE = ('premium_pct is the volume-weighted median premium of the Haveno trades of the last 7 days, and '
+                'haveno_usd is the spot price with that premium applied: an estimate, not a quote. '
+                'Use ask_premium_pct for what the cheapest offer costs right now.')
+
+
 @app.get('/price', response_model=PriceResponse)
 async def price():
-    """XMR/USD: centralised reference plus the Haveno peer-to-peer street price."""
+    """XMR/USD: centralised reference plus the Haveno peer-to-peer street price.
+
+    `premium_pct` is the volume-weighted median premium of the Haveno trades of
+    the last seven days, the same figure as `current_7d.index_pct` in
+    `/haveno/index`. `haveno_usd` is the spot price with that premium applied: an
+    estimate, not a quote. `ask_premium_pct` is what the cheapest offer costs now.
+    """
     cached = _agg_cache_get('price', 15)
     if cached is not None:
         return cached
@@ -981,9 +1035,7 @@ async def price():
     stale = _agg_cache_get('price', 300)
     if stale is not None:
         if not _compute_lock('price').locked():
-            task = asyncio.create_task(_refresh_price())
-            _background.add(task)
-            task.add_done_callback(_background.discard)
+            _in_background(_refresh_price())
         return stale
     return await _refresh_price()
 
@@ -993,22 +1045,21 @@ async def _refresh_price():
     cached = _agg_cache_get('price', 15)
     if cached is not None:
         return cached
-    (official, change, source), (haveno, bid, ask), book = await asyncio.gather(
-        _official_price(), _haveno_price(), _haveno_depth())
+    (official, change, source), (bid, ask), book, week = await asyncio.gather(
+        _official_price(), _haveno_best(), _haveno_depth(), _haveno_premium())
+    premium = week.get('index_pct')
+    haveno = official * (1 + premium / 100) if official and premium is not None else None
     if book.get('best_ask') is not None:
         ask = book['best_ask']
     if book.get('best_bid') is not None:
         bid = book['best_bid']
     ask_avg = book.get('ask_avg')
     bid_avg = book.get('bid_avg')
-    premium = None
     ask_premium = None
     ask_avg_premium = None
     bid_premium = None
     bid_avg_premium = None
     round_trip = None
-    if official and haveno:
-        premium = round((haveno / official - 1) * 100, 1)
     if official and ask:
         ask_premium = round((ask / official - 1) * 100, 2)
     if official and ask_avg:
@@ -1039,7 +1090,8 @@ async def _refresh_price():
         haveno_bid_amount=book.get('bid_amount'),
         haveno_bid_offers=book.get('bid_offers'),
         round_trip_cost_pct=round_trip,
-        premium_note='premium_pct compares the last Haveno fill to live spot and can be stale in a thin book. Use ask_premium_pct for the real cost of buying without KYC.',
+        haveno_trades_7d=week.get('trades'),
+        premium_note=PREMIUM_NOTE,
     )
     _agg_cache_set('price', result)
     return result
@@ -1058,13 +1110,16 @@ async def price_spread(window: str=Query('7d', pattern='^(24h|7d|30d|90d|1y)$'))
         async with pool.acquire() as conn:
             rows = await conn.fetch(f"""
                 SELECT EXTRACT(EPOCH FROM observed_at)::bigint AS timestamp_unix,
-                       official_usd, haveno_bid, haveno_ask, haveno_vol_24h,
+                       official_usd, haveno_bid, haveno_ask,
                        haveno_ask_avg, haveno_ask_amount, haveno_ask_offers,
                        haveno_bid_avg, haveno_bid_amount, haveno_bid_offers
                 FROM price_snapshots
                 WHERE observed_at >= NOW() - INTERVAL '{interval}'
                 ORDER BY observed_at
             """)
+            vol = await conn.fetchval("""
+                SELECT sum(rel_vol) FROM haveno_trades
+                WHERE currency = 'USD' AND traded_at >= NOW() - INTERVAL '7 days'""")
     except asyncpg.exceptions.UndefinedTableError:
         return SpreadResponse(window=window, points=[], samples=0)
     points = []
@@ -1107,12 +1162,10 @@ async def price_spread(window: str=Query('7d', pattern='^(24h|7d|30d|90d|1y)$'))
         if v is not None:
             rt_series.append((p.timestamp_unix, v))
 
-    max_points = 1500
-    kept = points
-    kept = _decimate(kept, max_points)
     response = SpreadResponse(
         window=window,
-        points=kept,
+        points=decimate(points, 1500, lambda p: p.ask_premium_pct, lambda p: p.ask_avg_premium_pct,
+                        lambda p: p.bid_premium_pct, lambda p: p.bid_avg_premium_pct),
         current_ask_premium_pct=prem[-1] if prem else None,
         current_ask_avg_premium_pct=last_ask_avg,
         current_ask_amount=next((p.ask_amount for p in reversed(points) if p.ask_amount is not None), None),
@@ -1124,8 +1177,8 @@ async def price_spread(window: str=Query('7d', pattern='^(24h|7d|30d|90d|1y)$'))
         avg_bid_premium_pct=round(sum(bprem) / len(bprem), 2) if bprem else None,
         current_round_trip_pct=round_trip,
         avg_ask_premium_pct=round(sum(prem) / len(prem), 2) if prem else None,
-        stats=_series_stats([v for _t, v in rt_series], [t for t, _v in rt_series]),
-        haveno_vol_24h=float(rows[-1]['haveno_vol_24h']) if rows and rows[-1]['haveno_vol_24h'] is not None else None,
+        stats=series_stats([v for _t, v in rt_series], [t for t, _v in rt_series]),
+        haveno_vol_7d_xmr=round(float(vol), 2) if vol is not None else None,
         samples=len(points),
     )
     _agg_cache_set(f'spread:{window}', response)
@@ -1202,9 +1255,7 @@ async def status():
     stale = _agg_cache_get('status', 300)
     if stale is not None:
         if not _compute_lock('status').locked():
-            task = asyncio.create_task(_refresh_status())
-            _background.add(task)
-            task.add_done_callback(_background.discard)
+            _in_background(_refresh_status())
         return stale
     return await _refresh_status()
 
@@ -1523,7 +1574,7 @@ async def haveno_methods(window: str=Query('180d', pattern='^(30d|90d|180d|1y|al
 
 @app.get('/haveno/liquidity', response_model=HavenoLiquidityResponse)
 async def haveno_liquidity(window: str=Query('90d', pattern='^(24h|7d|30d|90d|1y|all)$'),
-                           currency: str=Query('USD', pattern='^(USD|EUR|AUD|GBP|BTC)$')):
+                           currency: str=Query('USD', pattern='^(USD|EUR|AUD|GBP)$')):
     """Resting liquidity and open offer count on Haveno over time."""
     cached = _agg_cache_get(f'hvliq:{window}:{currency}', 600)
     if cached is not None:
@@ -1548,14 +1599,11 @@ async def haveno_liquidity(window: str=Query('90d', pattern='^(24h|7d|30d|90d|1y
         max_offers=r['max_offers'],
     ) for r in rows]
     total = len(points)
-    max_points = 1500
-    kept = points
-    kept = _decimate(kept, max_points)
     response = HavenoLiquidityResponse(
-        window=window, currency=currency, points=kept,
+        window=window, currency=currency, points=decimate(points, 1500, lambda p: p.max_liquidity),
         current_liquidity=points[-1].max_liquidity if points else None,
         current_offers=points[-1].max_offers if points else None,
-        stats=_series_stats([p.max_liquidity for p in points],
+        stats=series_stats([p.max_liquidity for p in points],
                             [p.timestamp_unix for p in points]),
         samples=total)
     _agg_cache_set(f'hvliq:{window}:{currency}', response)
@@ -1564,7 +1612,7 @@ async def haveno_liquidity(window: str=Query('90d', pattern='^(24h|7d|30d|90d|1y
 
 @app.get('/haveno/trades', response_model=HavenoTradesResponse)
 async def haveno_trades(limit: int=Query(100, ge=1, le=1000),
-                        currency: str=Query('USD', pattern='^(USD|EUR|AUD|GBP|BTC)$')):
+                        currency: str=Query('USD', pattern='^(USD|EUR|AUD|GBP)$')):
     """Recent executed Haveno trades with their payment method."""
     pool = get_pool()
     try:
@@ -1807,11 +1855,11 @@ async def network_info():
 HASHRATE_PER_BLOCK = {'1h', '24h'}
 
 @app.get('/network/hashrate', response_model=HashrateResponse)
-@_single_flight('hashrate')
 async def network_hashrate(window: str=Query('30d', pattern=WINDOW_REGEX)):
-    cached = _agg_cache_get(f'hashrate:{window}', _series_ttl(window))
-    if cached is not None:
-        return cached
+    return await _serve(f'hashrate:{window}', _series_ttl(window), lambda: _hashrate(window))
+
+
+async def _hashrate(window: str) -> HashrateResponse:
     interval, step = WINDOW_CONFIG[window]
     bucket_size = step if isinstance(step, str) else f'{step} seconds'
     # Sur une heure ou un jour, une tranche fixe laisse des trous (un bloc toutes
@@ -1819,20 +1867,25 @@ async def network_hashrate(window: str=Query('30d', pattern=WINDOW_REGEX)):
     per_block = window in HASHRATE_PER_BLOCK
     if per_block:
         bucket_size = 'block'
-    pool = get_pool()
-    async with pool.acquire() as conn:
-        rows = await conn.fetch(f"\n            SELECT {'timestamp_human' if per_block else _bucket('timestamp_human', step)} AS bucket,\n                   (AVG(difficulty) / 120)::bigint AS hashrate_h_s\n            FROM blocks\n            WHERE is_canonical = true\n              AND timestamp_unix > 0\n              AND timestamp_human >= NOW() - INTERVAL '{interval}'\n            GROUP BY bucket\n            ")
+    async with get_pool().acquire() as conn:
+        rows = await conn.fetch(f"""
+            SELECT {'timestamp_human' if per_block else _bucket('timestamp_human', step)} AS bucket,
+                   (AVG(difficulty) / 120)::bigint AS hashrate_h_s
+            FROM blocks
+            WHERE is_canonical = true
+              AND timestamp_unix > 0
+              AND timestamp_human >= NOW() - INTERVAL '{interval}'
+            GROUP BY bucket
+            """, timeout=LONG_QUERY)
     # Sans ORDER BY, Postgres agrege par hachage au lieu de trier 1,3 million de
     # lignes pour en rendre 262 : deux fois plus rapide sur cinq ans. Le tri se
     # fait ici, sur les points rendus.
     rows = sorted(rows, key=lambda r: r['bucket'])
     points = [HashratePoint(bucket=r['bucket'], hashrate_h_s=r['hashrate_h_s'] or 0) for r in rows]
-    response = HashrateResponse(
+    return HashrateResponse(
         window=window, bucket_size=bucket_size, points=points,
-        stats=_series_stats([p.hashrate_h_s for p in points],
-                            [int(p.bucket.timestamp()) for p in points]))
-    _agg_cache_set(f'hashrate:{window}', response)
-    return response
+        stats=series_stats([p.hashrate_h_s for p in points],
+                           [int(p.bucket.timestamp()) for p in points]))
 
 # Au-dela de trente jours, un point par bloc ferait remonter des centaines de
 # milliers de lignes pour un graphique qui n'en affiche que quelques centaines :
@@ -1842,16 +1895,7 @@ BLOCKTIME_PER_BLOCK = {'1h', '24h', '7d', '30d'}
 
 @app.get('/network/blocktime', response_model=BlocktimeResponse)
 async def network_blocktime(window: str=Query('24h', pattern=WINDOW_REGEX)):
-    cached = _agg_cache_get(f'blocktime:{window}', _series_ttl(window))
-    if cached is not None:
-        return cached
-    async with _compute_lock(f'blocktime:{window}'):
-        cached = _agg_cache_get(f'blocktime:{window}', _series_ttl(window))
-        if cached is not None:
-            return cached
-        response = await _blocktime(window)
-        _agg_cache_set(f'blocktime:{window}', response)
-        return response
+    return await _serve(f'blocktime:{window}', _series_ttl(window), lambda: _blocktime(window))
 
 
 async def _blocktime(window: str) -> BlocktimeResponse:
@@ -1866,7 +1910,7 @@ async def _blocktime(window: str) -> BlocktimeResponse:
             SELECT COUNT(*) AS n, MIN(timestamp_unix) AS t0, MAX(timestamp_unix) AS t1
             FROM blocks
             WHERE is_canonical = true AND timestamp_human >= NOW() - INTERVAL '{interval}'
-            """)
+            """, timeout=LONG_QUERY)
         n = span['n'] or 0
         avg = (span['t1'] - span['t0']) / (n - 1) if n > 1 else 0.0
         if window in BLOCKTIME_PER_BLOCK:
@@ -1885,7 +1929,9 @@ async def _blocktime(window: str) -> BlocktimeResponse:
             # Le graphique ne montre que les ecarts plausibles ; la moyenne et la
             # mediane, elles, portent sur tous.
             points = [BlocktimePoint(**dict(r)) for r in rows if 0 <= r['delta_seconds'] <= 3600]
-            points = _decimate(points, 1500)
+            low = min((p.delta_seconds for p in points), default=None)
+            high = max((p.delta_seconds for p in points), default=None)
+            points = decimate(points, 1500, lambda p: p.delta_seconds)
             bucket_size = 'block'
         else:
             rows = await conn.fetch(f"""
@@ -1894,59 +1940,87 @@ async def _blocktime(window: str) -> BlocktimeResponse:
                 FROM blocks
                 WHERE is_canonical = true AND timestamp_human >= NOW() - INTERVAL '{interval}'
                 GROUP BY bucket
-                """)
+                """, timeout=LONG_QUERY)
             rows = sorted((r for r in rows if r['n'] > 1), key=lambda r: r['bucket'])
             points = [BlocktimePoint(timestamp_unix=int(r['bucket'].timestamp()),
                                      delta_seconds=round((r['t1'] - r['t0']) / (r['n'] - 1)))
                       for r in rows]
-            vals = sorted(p.delta_seconds for p in points)
-            median = vals[len(vals) // 2] if vals else 0
+            # La mediane porte sur les intervalles, pas sur les moyennes par jour,
+            # qui rendaient 120 s la ou un bloc sur deux arrive en moins de 80.
+            # On compte les intervalles par duree : les trier un a un demandait
+            # dix-sept secondes sur cinq ans. L'ordre des horodatages remplace
+            # celui des hauteurs, qui obligerait a relire toute la table ; l'ecart
+            # mesure est d'une seconde au plus.
+            histogram = await conn.fetch(f"""
+                SELECT delta, COUNT(*) AS n FROM (
+                    SELECT timestamp_unix - LAG(timestamp_unix) OVER (ORDER BY timestamp_human) AS delta
+                    FROM blocks
+                    WHERE is_canonical = true AND timestamp_human >= NOW() - INTERVAL '{interval}'
+                ) d WHERE delta IS NOT NULL GROUP BY delta
+                """, timeout=LONG_QUERY)
+            median = histogram_median((r['delta'], r['n']) for r in histogram)
+            low = min((r['delta'] for r in histogram), default=None)
+            high = max((r['delta'] for r in histogram), default=None)
             bucket_size = step if isinstance(step, str) else f'{step} seconds'
     return BlocktimeResponse(window=window, avg_delta=round(avg, 2), median_delta=median,
-                             bucket_size=bucket_size, points=points)
+                             min_delta=low, max_delta=high, bucket_size=bucket_size, points=points)
+
+# Le noeud venait de demarrer : ses premiers releves disent zero transaction,
+# ce qui n'est pas une mesure du reseau.
+MEMPOOL_SINCE = "TIMESTAMPTZ '2026-07-19 01:06:00+00'"
+
 
 @app.get('/network/mempool', response_model=MempoolResponse)
-@_single_flight('mempool')
 async def network_mempool(window: str=Query('24h', pattern=WINDOW_REGEX)):
-    cached = _agg_cache_get(f'mempool:{window}', _series_ttl(window))
-    if cached is not None:
-        return cached
+    return await _serve(f'mempool:{window}', _series_ttl(window), lambda: _mempool(window))
+
+
+async def _mempool(window: str) -> MempoolResponse:
     interval, step = WINDOW_CONFIG[window]
-    pool = get_pool()
-    async with pool.acquire() as conn:
+    since = f"observed_at >= GREATEST(NOW() - INTERVAL '{interval}', {MEMPOOL_SINCE})"
+    async with get_pool().acquire() as conn:
         # Les instantanes de mempool ne remontent qu'a juillet 2026 : sur les
         # longues fenetres, c'est l'etendue des donnees qui doit decider de la
         # tranche, pas la fenetre demandee.
         span = await conn.fetchval(
             f"SELECT extract(epoch from (MAX(observed_at) - MIN(observed_at)))"
-            f" FROM mempool_snapshots WHERE observed_at >= NOW() - INTERVAL '{interval}'")
+            f" FROM mempool_snapshots WHERE {since}", timeout=LONG_QUERY)
         step = _adaptive_step(float(span or 0))
-        rows = await conn.fetch(f"\n            SELECT {_bucket('observed_at', step)} AS bucket,\n                   AVG(tx_count)::int AS tx_count\n            FROM mempool_snapshots\n            WHERE observed_at >= NOW() - INTERVAL '{interval}'\n            GROUP BY bucket\n            ")
+        rows = await conn.fetch(f"""
+            SELECT {_bucket('observed_at', step)} AS bucket, AVG(tx_count)::int AS tx_count,
+                   MIN(tx_count) AS tx_min, MAX(tx_count) AS tx_max
+            FROM mempool_snapshots WHERE {since}
+            GROUP BY bucket
+            """, timeout=LONG_QUERY)
         current = await conn.fetchval('SELECT tx_count FROM mempool_snapshots ORDER BY observed_at DESC LIMIT 1')
     rows = sorted(rows, key=lambda r: r['bucket'])
-    points = [MempoolPoint(bucket=r['bucket'], tx_count=r['tx_count'] or 0) for r in rows]
-    response = MempoolResponse(
+    points = [MempoolPoint(bucket=r['bucket'], tx_count=r['tx_count'] or 0, tx_min=r['tx_min'], tx_max=r['tx_max'])
+              for r in rows]
+    return MempoolResponse(
         window=window, bucket_size=(step if isinstance(step, str) else f'{step} seconds'), current=current or 0, points=points,
-        stats=_series_stats([p.tx_count for p in points],
-                            [int(p.bucket.timestamp()) for p in points]))
-    _agg_cache_set(f'mempool:{window}', response)
-    return response
+        stats=series_stats([p.tx_count for p in points],
+                           [int(p.bucket.timestamp()) for p in points], current=current))
 
 @app.get('/network/emission', response_model=EmissionResponse)
-@_single_flight('emission')
 async def network_emission(window: str=Query('30d', pattern=WINDOW_REGEX)):
-    cached = _agg_cache_get(f'emission:{window}', _series_ttl(window))
-    if cached is not None:
-        return cached
+    return await _serve(f'emission:{window}', _series_ttl(window), lambda: _emission(window))
+
+
+async def _emission(window: str) -> EmissionResponse:
     interval, step = WINDOW_CONFIG[window]
-    pool = get_pool()
-    async with pool.acquire() as conn:
-        rows = await conn.fetch(f"\n            SELECT {_bucket('timestamp_human', step)} AS bucket,\n                   AVG(reward_xmr)::numeric(20,12)::text AS avg_reward_xmr,\n                   COUNT(*) AS blocks\n            FROM blocks\n            WHERE is_canonical = true\n              AND timestamp_human >= NOW() - INTERVAL '{interval}'\n            GROUP BY bucket\n            ")
+    async with get_pool().acquire() as conn:
+        rows = await conn.fetch(f"""
+            SELECT {_bucket('timestamp_human', step)} AS bucket,
+                   AVG(reward_xmr)::numeric(20,12)::text AS avg_reward_xmr,
+                   COUNT(*) AS blocks
+            FROM blocks
+            WHERE is_canonical = true
+              AND timestamp_human >= NOW() - INTERVAL '{interval}'
+            GROUP BY bucket
+            """, timeout=LONG_QUERY)
     rows = sorted(rows, key=lambda r: r['bucket'])
     points = [EmissionPoint(bucket=r['bucket'], avg_reward_xmr=r['avg_reward_xmr'] or '0', blocks=r['blocks']) for r in rows]
-    response = EmissionResponse(window=window, bucket_size=(step if isinstance(step, str) else f'{step} seconds'), points=points)
-    _agg_cache_set(f'emission:{window}', response)
-    return response
+    return EmissionResponse(window=window, bucket_size=(step if isinstance(step, str) else f'{step} seconds'), points=points)
 
 @app.get('/chain/fork-window', response_model=ForkWindowResponse)
 async def chain_fork_window(limit: int=Query(250, ge=10, le=1000), to: int | None=Query(None, ge=0)):

@@ -83,7 +83,12 @@ class SeriesStats(BaseModel):
     median: Optional[float] = None
     z_robust: Optional[float] = None
     minimum: Optional[float] = None
+    mean: Optional[float] = None
     maximum: Optional[float] = None
+    # Premiere valeur de la fenetre, et ecart avec la derniere dans l'unite de la
+    # serie : pour une serie deja en %, `change` est en points.
+    first: Optional[float] = None
+    change: Optional[float] = None
     change_pct: Optional[float] = None
 
 
@@ -113,7 +118,11 @@ class PoolSourcesResponse(BaseModel):
 
 class MempoolPoint(BaseModel):
     bucket: datetime
+    # Moyenne de la tranche, puis son plus bas et son plus haut : la moyenne
+    # seule effacait les pics d'attente.
     tx_count: int
+    tx_min: Optional[int] = None
+    tx_max: Optional[int] = None
 
 class MempoolResponse(BaseModel):
     window: str
@@ -179,6 +188,9 @@ class BlocktimeResponse(BaseModel):
     window: str
     avg_delta: float
     median_delta: int
+    # Extremes de tous les intervalles de la fenetre, avant echantillonnage.
+    min_delta: Optional[int] = None
+    max_delta: Optional[int] = None
     bucket_size: str = 'block'
     points: list[BlocktimePoint]
 
@@ -278,6 +290,8 @@ class PriceResponse(BaseModel):
     haveno_bid_amount: Optional[float] = None
     haveno_bid_offers: Optional[int] = None
     round_trip_cost_pct: Optional[float] = None
+    # Echanges Haveno derriere `premium_pct`.
+    haveno_trades_7d: Optional[int] = None
     premium_note: Optional[str] = None
 
 
@@ -313,7 +327,9 @@ class SpreadResponse(BaseModel):
     current_ask_premium_pct: Optional[float] = None
     current_ask_avg_premium_pct: Optional[float] = None
     avg_ask_premium_pct: Optional[float] = None
+    # Toujours vide depuis la 0.38 : haveno.markets rendait 0 un jour sur deux.
     haveno_vol_24h: Optional[float] = None
+    haveno_vol_7d_xmr: Optional[float] = None
     current_ask_amount: Optional[float] = None
     current_ask_offers: Optional[int] = None
     current_bid_premium_pct: Optional[float] = None

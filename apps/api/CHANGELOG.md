@@ -3,6 +3,44 @@
 Changes visible to users of the public API, newest first. The running version
 is reported by `GET /info`.
 
+## 0.38.0 - 2026-12-28
+
+Every published figure was recomputed from another source. These were wrong or
+misleading:
+
+- **Changed value.** `GET /price`: `premium_pct` is now the volume-weighted
+  median premium of the last 7 days of Haveno trades, the same figure as
+  `current_7d.index_pct` in `/haveno/index`, and `haveno_usd` the spot price with
+  that premium applied. They came from the last trade reported by haveno.markets,
+  which jumped by up to a hundred dollars between two calls. New field
+  `haveno_trades_7d`.
+- **Changed value.** `GET /network/blocktime` for `90d`, `1y` and `5y`:
+  `median_delta` is the median of the intervals (75 to 80 seconds), no longer the
+  median of daily averages (about 120). New fields `min_delta` and `max_delta`,
+  over every interval of the window.
+- `GET /network/blocktime`, `/price/spread` and `/haveno/liquidity`: past 1500
+  points, the lowest and highest value of each slice are kept. Regular sampling
+  dropped the peaks.
+- `GET /network/mempool`: `tx_min` and `tx_max` on each point, and the percentile
+  in `stats` describes `current`. Two readings taken while the node was starting
+  are gone.
+- `GET /price/spread`: `haveno_vol_24h` is always `null`, its source returned 0
+  every other day. Use `haveno_vol_7d_xmr`, summed from the trades.
+- `GET /pools/distribution`: `stats` compares the largest share with the past
+  year over the same duration (`24h`, `48h`, `7d`), complete days only. It is
+  `null` for `1h` and `6h`.
+- `stats` objects gain `mean`, `first` and `change`, the difference in the unit
+  of the series.
+- `GET /reorgs/stats` and `/confirmations/recommended`: the start date is 19 July
+  2026, when this node started watching. They gave the date of the first reorg.
+- `GET /haveno/trades` and `/haveno/liquidity` no longer accept `currency=BTC`:
+  it was always empty.
+- Long windows and monthly reports are computed ahead of time. Some requests
+  timed out.
+- Pool share and Nakamoto alerts wait for the new level to hold for 3 hours (30
+  minutes for a single pool above 50%), and a return to normal is always
+  announced.
+
 ## 0.37.0 - 2026-12-28
 
 - **Changed value.** `GET /network/info`: `block_height` and `target_height` are

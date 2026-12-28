@@ -1,8 +1,10 @@
 """Texte de la documentation OpenAPI, tenu a part du code des routes.
 
-Module sans dependance : il ne manipule que le dictionnaire du schema, ce qui
-le rend testable sans demarrer l'application.
+Module sans acces a la base : il ne manipule que le dictionnaire du schema, ce
+qui le rend testable sans demarrer l'application.
 """
+
+from discovery import COVERAGE
 
 BASE = 'https://api.monerometrics.net'
 SAMPLE_BLOCK = 'c5a428adf9022ebeba27415969f5259a98774e40e38bdc5f0fcdd7088f8b4fb2'
@@ -37,10 +39,10 @@ ROUTES = {
     ('get', '/network/hashrate'): ('Network', 'Hashrate history',
         'Network hashrate over the window, cut into about 300 points.', '/network/hashrate?window=7d'),
     ('get', '/network/blocktime'): ('Network', 'Block time history',
-        'Time between consecutive canonical blocks over the window. The target is 120 seconds.',
+        'Time between consecutive canonical blocks over the window. The target is 120 seconds. Up to 30 days each point is one interval, and past 1500 points only the shortest and longest of each slice are kept; from 90 days each point is a daily or six-hour average. `avg_delta`, `median_delta`, `min_delta` and `max_delta` always cover every interval.',
         '/network/blocktime?window=24h'),
     ('get', '/network/mempool'): ('Network', 'Mempool history',
-        'Mempool size over time. Buckets follow the history actually recorded, so a young series keeps its density.',
+        'Transactions waiting in the mempool of our node: average, lowest and highest of each bucket. Recorded since 19 July 2026, with three gaps (27 July, 21 to 24 August, 26 to 28 September).',
         '/network/mempool?window=24h'),
     ('get', '/network/emission'): ('Network', 'Emission history',
         'Average block reward over time, showing the tail emission of about 0.6 XMR per block.',
@@ -49,7 +51,7 @@ ROUTES = {
     ('get', '/network/fees/history'): ('Network', 'Fee history', '', '/network/fees/history?window=30d'),
     ('get', '/chain/window'): ('Chain', 'Blocks between two heights',
         'Raw blocks between two heights, both included. At most 1000 blocks per request.',
-        '/chain/window?from=3490000&to=3490010'),
+        '/chain/window?from=3721140&to=3721150'),
     ('get', '/chain/block/{block_hash}'): ('Chain', 'Block detail', '', f'/chain/block/{SAMPLE_BLOCK}'),
     ('post', '/chain/search'): ('Chain', 'Find a transaction or a block by hash', '', None),
     ('get', '/chain/provenance'): ('Chain', 'Attribution provenance', '', '/chain/provenance?window=24h'),
@@ -132,7 +134,7 @@ Errors are JSON with a `detail` field. `400` for a range the endpoint refuses, `
 ## Reading the data
 
 - A block's pool is labelled by evidence: `viewkey_proof` or `sidechain_proof` (cryptographic, verified against the block itself), `pool_api` (listed by the pool), `pool_api_unproven`, `coinbase_heuristic` or none. A claimed attribution is not a proven one.
-- Full indexing coverage (orphans, mempool) starts at height 3490000. Pool attribution was re-verified block by block from height 3300000; below it only the canonical chain is known and pool attribution is mostly absent.
+- {COVERAGE}
 - Reorganizations and orphans only cover what this node observed live.
 
 ## Other interfaces

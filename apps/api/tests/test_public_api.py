@@ -26,15 +26,15 @@ class Conn:
     def __init__(self, rows=(), row=None, val=None):
         self.rows, self.row, self.val, self.sql = rows, row, val, []
 
-    async def fetch(self, sql, *a):
+    async def fetch(self, sql, *a, timeout=None):
         self.sql.append(sql)
         return self.rows(sql) if callable(self.rows) else self.rows
 
-    async def fetchrow(self, sql, *a):
+    async def fetchrow(self, sql, *a, timeout=None):
         self.sql.append(sql)
         return self.row(sql, *a) if callable(self.row) else self.row
 
-    async def fetchval(self, sql, *a):
+    async def fetchval(self, sql, *a, timeout=None):
         self.sql.append(sql)
         return self.val
 

@@ -12,13 +12,14 @@ from datetime import date, datetime, timedelta, timezone
 from fastapi import APIRouter, HTTPException, Query
 
 from db import get_pool
+from discovery import LIVE_SINCE
 import seo
 
 router = APIRouter()
 pages = APIRouter(prefix='/seo', include_in_schema=False)
 
 BLOCK_SECONDS = 120
-WATCH_START = date(2026, 8, 1)   # debut de la surveillance des reorgs
+WATCH_START = date(2026, 8, 1)   # premier mois entierement surveille
 
 # Montant (USD) -> risque de double depense accepte. Plus le montant est eleve,
 # plus le risque tolere est faible : la perte attendue reste du meme ordre.
@@ -77,13 +78,13 @@ async def _mining_inputs(conn) -> dict:
     total = sum(r['n'] for r in rows) or 1
     named = [r for r in rows if r['pool'] != 'unknown']
     reorg = await conn.fetchrow('''
-        SELECT COUNT(*) AS n, COALESCE(MAX(depth), 0) AS max_depth, MIN(detected_at) AS since
+        SELECT COUNT(*) AS n, COALESCE(MAX(depth), 0) AS max_depth
         FROM reorgs_detected''')
     return {
         'top_pool': named[0]['pool'] if named else None,
         'top_share': named[0]['n'] / total if named else 0.0,
         'top2_share': sum(r['n'] for r in named[:2]) / total,
-        'reorgs': reorg['n'], 'max_depth': reorg['max_depth'], 'since': reorg['since'],
+        'reorgs': reorg['n'], 'max_depth': reorg['max_depth'], 'since': LIVE_SINCE,
     }
 
 
@@ -122,14 +123,14 @@ async def recommendation() -> dict:
             'two_largest_share_7d': round(m['top2_share'] * 100, 2),
             'reorgs_observed': m['reorgs'],
             'deepest_reorg_observed': m['max_depth'],
-            'observed_since': m['since'].isoformat() if m['since'] else None,
+            'observed_since': m['since'].isoformat(),
             'empirical_floor': floor,
         },
         'method': ('Smallest number of confirmations z such that a miner with the largest pool\'s 7-day share q '
                    'catches up z blocks with probability below the target risk (Bitcoin whitepaper, section 11), '
                    'and never fewer than the deepest reorganization observed plus one.'),
         'caveats': [
-            'Observation by a single node since August 2026; deeper reorganizations can happen.',
+            'Observation by a single node since 19 July 2026; deeper reorganizations can happen.',
             'Worst case: assumes the largest pool turns hostile. An attacker with no more than that share needs these confirmations; colluding pools need more.',
             'null means more than 200 confirmations: near half the hashrate, no wait is safe.',
             'Monero outputs stay locked for 10 blocks before they can be spent, whatever you credit.',
@@ -254,17 +255,21 @@ async def month_report(conn, ym: str) -> dict:
     pools = await conn.fetch('''
         SELECT COALESCE(miner_pool, 'unknown') AS pool, COUNT(*) AS n
         FROM blocks WHERE is_canonical AND timestamp_human >= $1 AND timestamp_human < $2
-        GROUP BY 1 ORDER BY 2 DESC''', start, end)
+        GROUP BY 1 ORDER BY 2 DESC''', start, end, timeout=60)
     total = sum(r['n'] for r in pools)
     named = [r for r in pools if r['pool'] != 'unknown']
     prov = await conn.fetch('''
         SELECT COALESCE(pool_source, 'none') AS src, COUNT(*) AS n
         FROM blocks WHERE is_canonical AND timestamp_human >= $1 AND timestamp_human < $2
-        GROUP BY 1''', start, end)
+        GROUP BY 1''', start, end, timeout=60)
     chain = await conn.fetchrow('''
-        SELECT AVG(difficulty)::float AS diff, AVG(tx_count)::float AS txs,
-               COUNT(*) FILTER (WHERE NOT is_canonical) AS orphans
-        FROM blocks WHERE timestamp_human >= $1 AND timestamp_human < $2''', start, end)
+        SELECT AVG(difficulty)::float AS diff, AVG(tx_count)::float AS txs
+        FROM blocks WHERE is_canonical AND timestamp_human >= $1 AND timestamp_human < $2''', start, end, timeout=60)
+    # Compte a part : melanger orphelins et chaine canonique interdisait les
+    # index partiels et relisait les millions de blocs de la table.
+    orphans = await conn.fetchval('''
+        SELECT COUNT(*) FROM blocks
+        WHERE NOT is_canonical AND timestamp_human >= $1 AND timestamp_human < $2''', start, end)
     reorgs = await conn.fetchrow('''
         SELECT COUNT(*) AS n, COALESCE(MAX(depth), 0) AS max_depth, COALESCE(SUM(affected_tx_count), 0) AS txs
         FROM reorgs_detected WHERE detected_at >= $1 AND detected_at < $2''', start, end)
@@ -283,7 +288,7 @@ async def month_report(conn, ym: str) -> dict:
         'pool_api_pct': round(provenance.get('pool_api', 0), 2),
         'hashrate_hs': (chain['diff'] or 0) / BLOCK_SECONDS,
         'avg_txs_per_block': round(chain['txs'] or 0, 1),
-        'orphans': chain['orphans'],
+        'orphans': orphans,
         'reorgs': reorgs['n'], 'deepest_reorg': reorgs['max_depth'], 'reorg_txs': reorgs['txs'],
         'haveno': haveno,
     }
@@ -292,15 +297,18 @@ async def month_report(conn, ym: str) -> dict:
 def highlights(cur: dict, prev: dict | None) -> list[str]:
     out = []
     if prev and prev['blocks']:
-        d = cur['largest_share_pct'] - prev['largest_share_pct']
-        verb = 'up' if d > 0 else 'down'
-        out.append(f"The largest pool, {cur['largest_pool']}, mined {cur['largest_share_pct']:.1f}% of blocks, "
-                   f"{verb} {abs(d):.1f} points from the previous month.")
+        lead = f"The largest pool, {cur['largest_pool']}, mined {cur['largest_share_pct']:.1f}% of blocks"
+        if cur['largest_pool'] == prev.get('largest_pool'):
+            d = cur['largest_share_pct'] - prev['largest_share_pct']
+            out.append(f"{lead}, {'up' if d > 0 else 'down'} {abs(d):.1f} points from the previous month.")
+        else:
+            # Deux pools differents : leur ecart n'est la progression d'aucun.
+            out.append(f"{lead}. The month before, {prev.get('largest_pool')} led with {prev['largest_share_pct']:.1f}%.")
         if cur['nakamoto'] != prev['nakamoto']:
             out.append(f"The Nakamoto coefficient moved from {prev['nakamoto']} to {cur['nakamoto']}.")
         dp = cur['proven_pct'] - prev['proven_pct']
         if abs(dp) >= 1:
-            out.append(f"{cur['proven_pct']:.0f}% of blocks were proven with the pools' own view keys "
+            out.append(f"{cur['proven_pct']:.0f}% of blocks were proven cryptographically, by a pool's view key or P2Pool's sidechain "
                        f"({'+' if dp > 0 else ''}{dp:.0f} points).")
     else:
         out.append(f"The largest pool, {cur['largest_pool']}, mined {cur['largest_share_pct']:.1f}% of blocks.")
@@ -321,13 +329,27 @@ async def report_json(ym: str):
     months = available_months()
     if ym not in months:
         raise HTTPException(404, f'no report for this month, available: {", ".join(months) or "none yet"}')
-    hit = _get(f'report:{ym}', 86400)
+    cur = await _month(ym)
+    prev = await _month(_prev(ym)) if _prev(ym) in months else None
+    return {**cur, 'previous': prev, 'highlights': highlights(cur, prev)}
+
+
+async def _month(ym: str) -> dict:
+    """Bilan d'un mois termine. Garde un jour : seule une attribution tardive
+    peut encore le changer. Perime, il est servi tel quel : `warm_reports` le
+    recalcule sans qu'un lecteur attende."""
+    hit = _get(f'month:{ym}', 7 * 86400)
     if hit:
         return hit
     async with get_pool().acquire() as conn:
-        cur = await month_report(conn, ym)
-        prev = await month_report(conn, _prev(ym)) if _prev(ym) in available_months() else None
-    return _set(f'report:{ym}', {**cur, 'previous': prev, 'highlights': highlights(cur, prev)})
+        return _set(f'month:{ym}', await month_report(conn, ym))
+
+
+async def warm_reports() -> None:
+    for ym in available_months():
+        if _get(f'month:{ym}', 86400) is None:
+            async with get_pool().acquire() as conn:
+                _set(f'month:{ym}', await month_report(conn, ym))
 
 
 def _month_name(ym: str) -> str:
@@ -375,7 +397,7 @@ async def report_page(ym: str):
             f'<div class="card"><div class="l">Largest pool</div><div class="v">{r["largest_share_pct"]:.1f}%</div>{delta("largest_share_pct")}</div>'
             f'<div class="card"><div class="l">Two largest</div><div class="v">{r["two_largest_share_pct"]:.1f}%</div>{delta("two_largest_share_pct")}</div>'
             f'<div class="card"><div class="l">Nakamoto coefficient</div><div class="v">{r["nakamoto"]}</div>{delta("nakamoto", "{:+d}")}</div>'
-            f'<div class="card"><div class="l">Proven by view key</div><div class="v">{r["proven_pct"]:.0f}%</div>{delta("proven_pct", "{:+.0f}")}</div>'
+            f'<div class="card"><div class="l">Proven</div><div class="v">{r["proven_pct"]:.0f}%</div>{delta("proven_pct", "{:+.0f}")}</div>'
             f'<div class="card"><div class="l">Reorgs</div><div class="v">{r["reorgs"]}</div></div>'
             f'<div class="card"><div class="l">Orphan blocks</div><div class="v">{r["orphans"]}</div></div>'
             f'<div class="card"><div class="l">Avg hashrate</div><div class="v">{seo._hs(r["hashrate_hs"])}</div></div>'
@@ -384,8 +406,8 @@ async def report_page(ym: str):
             f'<h2>Share of blocks by pool</h2><div class="card"><table><thead><tr><th>Pool</th><th class="n">Blocks</th>'
             f'<th class="n">Share</th><th></th></tr></thead><tbody>{trs}</tbody></table></div>'
             f'<h2>Method</h2><p>{r["blocks"]:,} canonical blocks mined between the first and the last day of the month (UTC). '
-            f'{r["unattributed_pct"]:.1f}% matched no known pool and stay unattributed. {r["proven_pct"]:.0f}% were proven with the pool\'s '
-            f'published view key, {r["pool_api_pct"]:.0f}% rest on the pool\'s own block list. Reorganizations and orphans are those '
+            f'{r["unattributed_pct"]:.1f}% matched no known pool and stay unattributed. {r["proven_pct"]:.0f}% were proven cryptographically, '
+            f'with the view key a pool publishes or P2Pool\'s sidechain, {r["pool_api_pct"]:.0f}% rest on the pool\'s own block list. Reorganizations and orphans are those '
             f'our node observed live. The Haveno premium is the <a href="/haveno">monerometrics Haveno Premium Index</a> over the month.</p>'
             f'<p class="cta"><a href="/reports">All reports</a> · JSON: <code class="mono">GET https://api.monerometrics.net/reports/{ym}</code></p>')
     page = seo._layout(f'State of Monero mining, {name} | monerometrics', desc, f'/reports/{ym}', body,
@@ -413,7 +435,7 @@ async def confirmations_page():
             f'For each amount we take the smallest number of confirmations that keeps the chance of such a miner catching up below '
             f'the accepted risk (the calculation of section 11 of the Bitcoin whitepaper, which holds for any proof-of-work chain).</p>'
             f'<p>The numbers never go below what was actually seen: our node has observed {i["reorgs_observed"]} reorganizations since '
-            f'August 2026, the deepest {i["deepest_reorg_observed"]} block(s), so at least {i["empirical_floor"]} confirmations are always required. '
+            f'19 July 2026, the deepest {i["deepest_reorg_observed"]} block(s), so at least {i["empirical_floor"]} confirmations are always required. '
             f'They update by themselves: if mining concentrates, the recommendation tightens.</p>'
             f'<h2>Limits</h2><ul>' + ''.join(f'<li>{e(c)}</li>' for c in rec['caveats']) + '</ul>'
             f'<h2>Use it in your checkout</h2><p><code class="mono">GET https://api.monerometrics.net/confirmations/recommended?amount_usd=250</code> '
