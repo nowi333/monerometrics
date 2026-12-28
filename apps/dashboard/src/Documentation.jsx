@@ -50,6 +50,10 @@ const ENDPOINTS = [
   { m: 'GET', p: '/thorchain/status', k: 'thorchainStatus' },
   { m: 'GET', p: '/research/papers', k: 'researchPapers' },
   { m: 'GET', p: '/reports/{yyyy-mm}', k: 'reports' },
+  { m: 'GET', p: '/alerts', k: 'alerts', q: 'kind=reorg|orphans|pool_share|nakamoto|research&limit=1..200' },
+  { m: 'GET', p: '/alerts/rss', k: 'alertsRss', q: 'kind=reorg|orphans|pool_share|nakamoto|research' },
+  { m: 'POST', p: '/alerts/webhooks', k: 'alertsWebhookCreate' },
+  { m: 'DELETE', p: '/alerts/webhooks/{id}', k: 'alertsWebhookDelete' },
   { m: 'GET', p: '/news', k: 'news' },
 ]
 

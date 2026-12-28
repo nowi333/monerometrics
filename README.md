@@ -529,8 +529,8 @@ The API ([`apps/api/`](apps/api/)) is **read-only** and returns JSON, built with
 interactive OpenAPI schema at [`api.monerometrics.net/docs`](https://api.monerometrics.net/docs).
 Heavy aggregations are cached server-side, and every response carries its own lifetime
 (`Cache-Control` + `ETag`), so a client that already holds a version gets an empty `304`. Every IP
-is rate-limited (300 requests/minute; Tor traffic has its own shared bucket). CORS is open for
-`GET`. No key, no account, no tracking.
+is rate-limited (300 requests/minute; Tor traffic has its own shared bucket). CORS is open to every
+origin for `GET`. No key, no account, no tracking.
 
 `window` accepts `1h`, `24h`, `7d`, `30d`, `90d`, `1y`, `5y` unless noted otherwise.
 
@@ -552,7 +552,7 @@ is rate-limited (300 requests/minute; Tor traffic has its own shared bucket). CO
 | `GET /network/mempool?window=` | Mempool size over time. Buckets follow the history actually recorded, not the window asked for, so a young series keeps its density. |
 | `GET /network/emission?window=` | Average block reward over time · Monero tail emission (~0.6 XMR/block). |
 | `GET /network/fees` | The node's four fee tiers (slow, normal, fast, fastest), priced for a reference ~1500-byte transaction in XMR and USD. |
-| `GET /network/fees/history?window=` | Normal-tier fee over time, in nanonero. `window` accepts `24h`, `7d`, `30d`, `90d`, `1y`. |
+| `GET /network/fees/history?window=` | Normal-tier fee over time, in XMR. `window` accepts `24h`, `7d`, `30d`, `90d`, `1y`. |
 
 **Chain & reorgs**
 
@@ -607,6 +607,15 @@ is rate-limited (300 requests/minute; Tor traffic has its own shared bucket). CO
 |---|---|
 | `GET /status` | One-line health verdict, chain and mining concentration, computed from the largest-pool share, the combined share of the two largest, 24h reorg depth and tip age. Returns **every threshold that produced it**: nothing in the protocol defines a pool share as high, so ours are published rather than implied. |
 | `GET /news` | Monero news from three sources, the project's own blog, Monero Observer and the GitHub releases, last seven days only, each item tagged with where it came from. Fetched server-side and cached, and links outside each source's own domain are dropped so a compromised feed cannot redirect visitors. |
+
+**Alerts**
+
+| Endpoint | Description |
+|---|---|
+| `GET /alerts?kind=&limit=` | Latest alerts. `kind` = `reorg\|orphans\|pool_share\|nakamoto\|research`; `limit` = 1..200. |
+| `GET /alerts/rss?kind=` | The same alerts as an RSS 2.0 feed. |
+| `POST /alerts/webhooks` | Register a webhook (`url`, `kinds`). The signing secret and the deletion token are returned once. |
+| `DELETE /alerts/webhooks/{id}` | Remove a webhook, with `Authorization: Bearer <delete_token>`. |
 
 **Discovery.** Beyond the documented API, the service answers the agent-discovery conventions
 crawlers actually ask for: `llms.txt`, `agents.json`, `mcp.json`, OpenRPC,

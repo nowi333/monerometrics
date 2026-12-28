@@ -38,7 +38,7 @@ export default function PoolsDistribution() {
           {['1h', '6h', '24h', '48h', '7d'].map(w => <option key={w} value={w}>{w}</option>)}
         </select>
       }
-    >{inner}{status === 'ok' && <ContextStrip stats={data.stats} format={(v) => `${v.toFixed(1)}%`} />}</Panel>
+    >{inner}{status === 'ok' && <ContextStrip lowerIsBetter stats={data.stats} format={(v) => `${v.toFixed(1)}%`} />}</Panel>
   )
 
   if (status !== 'ok') return wrap(null)

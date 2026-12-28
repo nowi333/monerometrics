@@ -9,11 +9,11 @@ import statistics
 from xml.etree import ElementTree
 from collections import defaultdict, deque
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from db import init_pool, close_pool, get_pool, get_database_url
 import apidocs
 import discovery
+from cors import PublicReadCORS
 import seo
 import cards
 import thorchain
@@ -275,7 +275,7 @@ app.include_router(research.router)
 app.include_router(paperpages.router)
 app.include_router(insights.router)
 app.include_router(insights.pages)
-app.add_middleware(CORSMiddleware, allow_origins=['https://monerometrics.net', 'https://www.monerometrics.net', 'http://localhost:5173', 'http://localhost:4173'], allow_credentials=False, allow_methods=['GET', 'POST', 'DELETE'], allow_headers=['*'],
+app.add_middleware(PublicReadCORS, own_origins=['https://monerometrics.net', 'https://www.monerometrics.net', 'http://localhost:5173', 'http://localhost:4173'],
                    expose_headers=['RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset', 'Retry-After'])
 
 @app.exception_handler(404)
@@ -1675,7 +1675,7 @@ async def orphans_recent(window: str=Query('30d', pattern='^(24h|48h|7d|30d|90d|
     async with pool.acquire() as conn:
         rows = await conn.fetch(f"""
             SELECT o.height, o.hash AS orphan_hash, c.hash AS canonical_hash,
-                   o.timestamp_human, o.miner_pool, o.tx_count
+                   o.timestamp_human, o.miner_pool, o.pool_source, o.merge_mining, o.tx_count
             FROM blocks o
             LEFT JOIN blocks c ON c.height = o.height AND c.is_canonical = true
             WHERE o.is_canonical = false
@@ -1798,7 +1798,8 @@ async def network_info():
             ts = await conn.fetchval('SELECT timestamp_unix FROM blocks WHERE is_canonical = true ORDER BY height DESC LIMIT 1')
         if ts:
             last_block_age = int(time.time()) - ts
-    response = NetworkInfoResponse(block_height=height, block_hash=info.get('top_block_hash', ''), target_height=target, sync_pct=round(sync_pct, 2), synced=info.get('synchronized', False), difficulty=str(difficulty), mempool_tx_count=mempool_count, network_hashrate_h_s=hashrate, last_block_age_seconds=last_block_age)
+    # Le noeud compte les blocs, genese comprise : le dernier est a `height` - 1.
+    response = NetworkInfoResponse(block_height=max(height - 1, 0), block_hash=info.get('top_block_hash', ''), target_height=max(target - 1, 0), sync_pct=round(sync_pct, 2), synced=info.get('synchronized', False), difficulty=str(difficulty), mempool_tx_count=mempool_count, network_hashrate_h_s=hashrate, last_block_age_seconds=last_block_age)
     _network_info_cache['data'] = response
     _network_info_cache['timestamp'] = now
     return response

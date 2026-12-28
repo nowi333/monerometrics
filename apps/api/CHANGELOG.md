@@ -3,6 +3,21 @@
 Changes visible to users of the public API, newest first. The running version
 is reported by `GET /info`.
 
+## 0.37.0 - 2026-12-28
+
+- **Changed value.** `GET /network/info`: `block_height` and `target_height` are
+  one lower. They gave the node's block count; `block_height` is now the height
+  of the latest block, the one `block_hash` identifies. If you subtracted one
+  yourself, stop doing so.
+- CORS: every `GET` endpoint can be read from a page on any domain. `POST` and
+  `DELETE` stay limited to monerometrics.net.
+- `GET /orphans/recent`: `pool_source` and `merge_mining` are filled in. They
+  were always `null`.
+- `GET /reports/{yyyy-mm}`: a month without a report gets a 404 that says so and
+  lists the months available, instead of "No such endpoint".
+
+Reported by @chenyiheng162-byte.
+
 ## 0.36.0 - 2026-12-22
 
 - `GET /research/papers`: each paper has a `page` field, the address of a

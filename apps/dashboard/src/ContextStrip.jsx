@@ -1,12 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import InfoTooltip from './InfoTooltip'
-
-const ORD = { en: (n) => `${n}th`, fr: (n) => `${n}e`, es: (n) => `${n}º` }
-
-function ordinal(n, lang) {
-  const f = ORD[(lang || 'en').slice(0, 2)] || ORD.en
-  return f(n)
-}
+import { ordinal } from './ordinal'
 
 /** Seuils volontairement larges : on qualifie l'inhabituel, pas le bon ou le mauvais. */
 function band(pct) {
@@ -38,7 +32,7 @@ function Cell({ label, value, sub, color, info }) {
  * quand la serie est trop courte : un percentile sur quelques points aurait
  * l'air autoritaire sans rien signifier.
  */
-export default function ContextStrip({ stats, format = (v) => v, signed = null }) {
+export default function ContextStrip({ stats, format = (v) => v, signed = null, lowerIsBetter = false }) {
   const { t, i18n } = useTranslation()
   if (!stats || stats.percentile == null) return null
 
@@ -74,7 +68,7 @@ export default function ContextStrip({ stats, format = (v) => v, signed = null }
       {stats.change_pct != null && (
         <Cell label={span ? t('ctx.changeOver', { span }) : t('ctx.change')} info={t('ctx.changeInfo')} value={sig(stats.change_pct)}
           sub={stats.change_pct > -100 ? t('ctx.changeSub', { from: format(stats.current / (1 + stats.change_pct / 100)) }) : null}
-          color={stats.change_pct >= 0 ? 'var(--color-success)' : 'var(--color-danger)'} />
+          color={(lowerIsBetter ? stats.change_pct <= 0 : stats.change_pct >= 0) ? 'var(--color-success)' : 'var(--color-danger)'} />
       )}
       <Cell label={t('ctx.range')} info={t('ctx.rangeInfo')} value={format(stats.maximum)}
         sub={t('ctx.rangeSub', { min: format(stats.minimum) })} />

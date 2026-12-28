@@ -58,6 +58,7 @@ export default function BlockDetailModal({ selected, onClose }) {
   const richRow = rich && rich.hash === block.hash ? rich : null
   const ext = richRow?.data ?? null
   const src = block.pool_source || ext?.pool_source || null
+  const pool = block.miner_pool || ext?.miner_pool || null
   const copyHash = async () => {
     try { await navigator.clipboard.writeText(block.hash); setCopied(true); setTimeout(() => setCopied(false), 2000) } catch { }
   }
@@ -115,8 +116,8 @@ export default function BlockDetailModal({ selected, onClose }) {
           {(block.prev_hash || ext?.prev_hash) && <Row label={t('block.prevHash')} mono>{block.prev_hash || ext.prev_hash}</Row>}
           <Row label={t('fork.tipPool')} tip={t('block.tip.pool')}>
             <span className="inline-flex items-center gap-2 flex-wrap">
-              <span className="w-2.5 h-2.5 rounded-sm" style={{ background: poolColor(block.miner_pool) }} />
-              {block.miner_pool || 'unknown'}
+              <span className="w-2.5 h-2.5 rounded-sm" style={{ background: poolColor(pool) }} />
+              {pool || 'unknown'}
               {src && (
                 <span
                   className="text-xs px-1.5 py-0.5 rounded border"
@@ -190,7 +191,7 @@ export default function BlockDetailModal({ selected, onClose }) {
           </details>
         )}
 
-        <ShareBlock hash={block.hash} height={block.height} pool={block.miner_pool} orphan={isOrphan} />
+        <ShareBlock hash={block.hash} height={block.height} pool={pool} orphan={isOrphan} />
 
         <div>
           <div className="text-xs uppercase tracking-wide mb-2 inline-flex items-center gap-1" style={{ color: 'var(--color-dim)' }}>

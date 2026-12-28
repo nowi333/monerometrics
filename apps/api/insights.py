@@ -230,7 +230,7 @@ def _month_bounds(ym: str) -> tuple[datetime, datetime]:
         y, m = (int(x) for x in ym.split('-'))
         start = datetime(y, m, 1, tzinfo=timezone.utc)
     except (ValueError, TypeError):
-        raise HTTPException(404)
+        raise HTTPException(404, 'expected a month as YYYY-MM')
     end = datetime(y + (m == 12), m % 12 + 1, 1, tzinfo=timezone.utc)
     return start, end
 
@@ -318,8 +318,9 @@ def highlights(cur: dict, prev: dict | None) -> list[str]:
 @router.get('/reports/{ym}')
 async def report_json(ym: str):
     """Monthly State of Monero mining report, as JSON (completed months only)."""
-    if ym not in available_months():
-        raise HTTPException(404)
+    months = available_months()
+    if ym not in months:
+        raise HTTPException(404, f'no report for this month, available: {", ".join(months) or "none yet"}')
     hit = _get(f'report:{ym}', 86400)
     if hit:
         return hit

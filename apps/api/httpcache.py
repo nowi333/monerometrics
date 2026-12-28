@@ -79,7 +79,7 @@ def cache_control(ttl: int) -> str:
     """Duree de validite pour le navigateur du visiteur, et pour lui seul.
 
     `private` et non `public` : la reponse porte un en-tete CORS qui depend de
-    l'origine appelante. Un cache partage qui en garderait une seule version la
+    l'origine et de la methode, et qui manque si aucune origine n'est annoncee. Un cache partage qui en garderait une seule version la
     resservirait a tout le monde, et les appels depuis le tableau de bord
     seraient rejetes par le navigateur faute d'`Access-Control-Allow-Origin`.
     Un `Vary: Origin` reglerait le probleme en theorie, mais Cloudflare ne

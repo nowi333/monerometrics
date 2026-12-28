@@ -170,8 +170,8 @@ async def block_page(height: int):
             FROM blocks WHERE height = $1 ORDER BY is_canonical DESC''', height)
         tip = await conn.fetchval('SELECT MAX(height) FROM blocks WHERE is_canonical')
         fork = await conn.fetchrow(
-            'SELECT depth, detected_at FROM reorgs_detected WHERE fork_point_height < $1 '
-            'AND fork_point_height + depth >= $1 ORDER BY detected_at DESC LIMIT 1', height)
+            'SELECT depth, detected_at FROM reorgs_detected WHERE fork_point_height <= $1 '
+            'AND fork_point_height + depth > $1 ORDER BY detected_at DESC LIMIT 1', height)
     canon = next((r for r in rows if r['is_canonical']), None)
     if not canon:
         raise HTTPException(404, 'block not indexed')
@@ -363,7 +363,7 @@ async def reorgs_page():
         since = await conn.fetchval('SELECT MIN(detected_at) FROM reorgs_detected')
     deepest = max((r['depth'] for r in rows), default=0)
     trs = ''.join(
-        f'<tr><td class="n">{r["detected_at"]:%Y-%m-%d %H:%M}</td><td class="n"><a href="/block/{r["fork_point_height"] + 1}">'
+        f'<tr><td class="n">{r["detected_at"]:%Y-%m-%d %H:%M}</td><td class="n"><a href="/block/{r["fork_point_height"]}">'
         f'{r["fork_point_height"]:,}</a></td><td class="n">{r["depth"]}</td><td class="n">{r["affected_tx_count"] or 0}</td></tr>'
         for r in rows)
     desc = (f'Every Monero chain reorganization detected by our node since {since:%Y-%m-%d}: {len(rows)} reorgs, '
@@ -671,7 +671,7 @@ async def sitemap():
                 "AND miner_pool <> 'unknown' AND timestamp_human >= NOW() - INTERVAL '30 days'")
             heights = await conn.fetch('''
                 SELECT height FROM blocks WHERE NOT is_canonical
-                UNION SELECT fork_point_height + 1 FROM reorgs_detected''')
+                UNION SELECT fork_point_height FROM reorgs_detected''')
         day = datetime.now(timezone.utc).strftime('%Y-%m-%d')
         urls = [('/', 'hourly', '1.0'), ('/pools', 'hourly', '0.9'), ('/reorgs', 'daily', '0.9'),
                 ('/orphans', 'daily', '0.8'), ('/hashrate', 'hourly', '0.9'), ('/fees', 'hourly', '0.8'),

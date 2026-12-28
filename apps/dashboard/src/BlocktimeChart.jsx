@@ -27,6 +27,8 @@ export default function BlocktimeChart() {
       currentValue={(d) => d.avg_delta}
       referenceY={{ value: 120, label: t('charts.target') }}
       yMax={1200}
+      // Du premier au dernier bloc, deux intervalles isoles : aucune tendance.
+      showChange={false}
       apiPath={(w) => `/network/blocktime?window=${w}`}    />
   )
 }
