@@ -3,6 +3,10 @@
 Changes visible to users of the public API, newest first. The running version
 is reported by `GET /info`.
 
+## 0.38.2 - 2026-12-29
+
+- Dependency updates (FastAPI 0.165.0, Pydantic 2.14.4, email-validator 2.4.0). No change to any response.
+
 ## 0.38.1 - 2026-12-28
 
 - `GET /network/mempool`: `minimum` and `maximum` in `stats` are the extremes of
