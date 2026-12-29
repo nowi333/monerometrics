@@ -155,5 +155,9 @@
         "until": 1779424471
       }
     ]
+  },
+  "pool.mach.engineering": {
+    "address": "45Gi7nxtyE78Kj6LxA18AVH5MhCiVqhKUg2QvB3gk6AbMGxAt5JfLgY59G1kAkDmZT961ajXQjZcDMZLbVzjBmHk8zQbtRS",
+    "viewkey": "922df2b0957235eada9ef0e241dfe2827e3ffd9d45e8ffe9827cb9456ff2cc0d"
   }
 }
