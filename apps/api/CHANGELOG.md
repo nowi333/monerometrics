@@ -3,6 +3,11 @@
 Changes visible to users of the public API, newest first. The running version
 is reported by `GET /info`.
 
+## 0.38.3 - 2026-12-29
+
+- `GET /haveno/book`: when haveno.markets does not answer, the book from our own
+  Haveno node is served after 4 seconds instead of 12.
+
 ## 0.38.2 - 2026-12-29
 
 - Dependency updates (FastAPI 0.165.0, Pydantic 2.14.4, email-validator 2.4.0). No change to any response.

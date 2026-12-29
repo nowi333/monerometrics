@@ -855,6 +855,10 @@ async def _fetch_official_price():
     return None, None, None
 
 
+# haveno.markets se tait parfois : au-dela, on passe au carnet de notre noeud.
+HAVENO_TIMEOUT = 4
+
+
 async def _haveno_best():
     """Best bid and ask of the Haveno XMR/USD market, when the book cannot be read.
 
@@ -863,7 +867,7 @@ async def _haveno_best():
     published trade (price by up to 1%, date by up to 48 hours). That figure
     jumped by a hundred dollars from one minute to the next.
     """
-    async with httpx.AsyncClient(timeout=8) as client:
+    async with httpx.AsyncClient(timeout=HAVENO_TIMEOUT) as client:
         try:
             r = await client.get('https://haveno.markets/api/v1/tickers',
                                   params={'network': 'reto', 'time_period': '24h'})
@@ -876,7 +880,7 @@ async def _haveno_best():
                     return None
             return _f(usd.get('highest_bid')), _f(usd.get('lowest_ask'))
         except Exception as e:
-            log.warning(f'haveno price failed: {e}')
+            log.warning(f'haveno price failed: {e!r}')
     return None, None
 
 
@@ -983,14 +987,14 @@ def _book_side(rows):
 
 async def _haveno_depth():
     """Both sides of the order book: best, amount-weighted average, depth, count."""
-    async with httpx.AsyncClient(timeout=8) as client:
+    async with httpx.AsyncClient(timeout=HAVENO_TIMEOUT) as client:
         try:
             r = await client.get('https://haveno.markets/api/v1/depth/XMR_USD',
                                  params={'network': 'reto'})
             r.raise_for_status()
             d = r.json()
         except Exception as e:
-            log.warning(f'haveno depth failed: {e}')
+            log.warning(f'haveno depth failed: {e!r}')
             d = await _book_from_worker()
         if not d:
             return {}
@@ -1444,7 +1448,7 @@ async def haveno_book():
 
     official = await _spot_usd()
     rows_by_side = {'asks': [], 'bids': []}
-    async with httpx.AsyncClient(timeout=12) as client:
+    async with httpx.AsyncClient(timeout=HAVENO_TIMEOUT) as client:
         try:
             r = await client.get('https://haveno.markets/api/v1/depth/XMR_USD',
                                  params={'network': 'reto', 'level': 2})
@@ -1453,7 +1457,7 @@ async def haveno_book():
             for k in rows_by_side:
                 rows_by_side[k] = [x for x in (d.get(k) or []) if x.get('price') and x.get('amount')]
         except Exception as e:
-            log.warning(f'haveno book failed: {e}')
+            log.warning(f'haveno book failed: {e!r}')
             d = await _book_from_worker()
             if d is not None:
                 for k in rows_by_side:
