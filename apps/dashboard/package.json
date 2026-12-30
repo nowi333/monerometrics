@@ -11,7 +11,7 @@
     "test": "node --test 'src/**/*.test.js'"
   },
   "dependencies": {
-    "chart.js": "^4.5.1",
+    "chart.js": "^4.6.4",
     "d3": "^7.9.2",
     "i18next": "^26.5.11",
     "i18next-browser-languagedetector": "^8.2.4",
